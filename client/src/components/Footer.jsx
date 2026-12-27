@@ -1,7 +1,44 @@
+import { useEffect, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function Footer() {
   const { isMr } = useLanguage();
+  const [transparentLogo, setTransparentLogo] = useState('/orisunsoft-logo.webp');
+
+  useEffect(() => {
+    const img = new Image();
+    img.src = '/orisunsoft-logo.webp';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const brightness = Math.max(r, g, b);
+
+          if (brightness <= 30) {
+            data[i + 3] = 0;
+          } else if (brightness < 65) {
+            const ratio = (brightness - 30) / 35;
+            data[i + 3] = Math.round(data[i + 3] * ratio);
+          }
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+        setTransparentLogo(canvas.toDataURL('image/png'));
+      } catch {
+        // Fallback to original image if canvas fails
+      }
+    };
+  }, []);
 
   return (
     <footer className="site-footer no-print">
@@ -19,15 +56,13 @@ export default function Footer() {
           title="Visit OrisunSoft"
         >
           <span className="footer-dev-label">
-            {isMr ? 'निर्मिती / Developed by' : 'Developed by'}
+            {isMr ? 'निर्मिती :' : 'Developed by'}
           </span>
-          <span className="footer-dev-logo-wrap">
-            <img
-              src="/orisunsoft-logo.webp"
-              alt="OrisunSoft"
-              className="footer-dev-logo"
-            />
-          </span>
+          <img
+            src={transparentLogo}
+            alt="OrisunSoft"
+            className="footer-dev-logo"
+          />
         </a>
       </div>
     </footer>
