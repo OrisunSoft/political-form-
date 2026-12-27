@@ -1,8 +1,5 @@
-CREATE DATABASE IF NOT EXISTS swaraj_saarthi
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE swaraj_saarthi;
+-- Run this inside your selected database (e.g. u536304891_swaraj_saarthi)
+-- Note: The Node.js server also creates this table automatically on startup.
 
 CREATE TABLE IF NOT EXISTS registrations (
   id INT AUTO_INCREMENT PRIMARY KEY,
