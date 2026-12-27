@@ -12,19 +12,7 @@ const DB_NAME = process.env.DB_NAME || 'swaraj_saarthi';
 let pool;
 
 export async function initDatabase() {
-  const bootstrapConn = await mysql.createConnection({
-    host: DB_HOST,
-    port: DB_PORT,
-    user: DB_USER,
-    password: DB_PASSWORD,
-  });
-
-  await bootstrapConn.query(
-    `CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
-  );
-  await bootstrapConn.end();
-
-  pool = mysql.createPool({
+  const poolConfig = {
     host: DB_HOST,
     port: DB_PORT,
     user: DB_USER,
@@ -34,7 +22,30 @@ export async function initDatabase() {
     connectionLimit: 10,
     queueLimit: 0,
     charset: 'utf8mb4',
-  });
+  };
+
+  pool = mysql.createPool(poolConfig);
+
+  try {
+    await pool.query('SELECT 1');
+  } catch (err) {
+    // On local dev, create the database if it doesn't exist yet.
+    // On managed/shared hosts (like Hostinger), the DB already exists and CREATE DATABASE may be restricted.
+    if (err.code === 'ER_BAD_DB_ERROR') {
+      const bootstrapConn = await mysql.createConnection({
+        host: DB_HOST,
+        port: DB_PORT,
+        user: DB_USER,
+        password: DB_PASSWORD,
+      });
+      await bootstrapConn.query(
+        `CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      );
+      await bootstrapConn.end();
+    } else {
+      throw err;
+    }
+  }
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS registrations (
