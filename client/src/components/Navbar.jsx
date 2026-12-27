@@ -37,10 +37,10 @@ export default function Navbar({ onOpenShareQr }) {
       <header className="topbar no-print">
         <div className="topbar-pill">
           <Link to="/" className="brand">
-            <BrandLogo size={52} />
+            <BrandLogo size={38} />
             <div>
               <h1 className="brand-title">World Hindu Congress</h1>
-              <div className="brand-sub">राजकीय नोंदणी अर्ज • Digital Portal</div>
+              <div className="brand-sub">राजकीय नोंदणी अर्ज • Registration Portal</div>
             </div>
           </Link>
 

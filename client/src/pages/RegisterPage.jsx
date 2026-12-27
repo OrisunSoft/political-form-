@@ -195,27 +195,28 @@ export default function RegisterPage({ onOpenShareQr }) {
         <div
           className="card-box"
           style={{
-            marginBottom: 16,
-            padding: '14px 20px',
+            marginBottom: 12,
+            padding: '10px 14px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 12,
+            gap: 10,
             flexWrap: 'wrap',
-            background: 'linear-gradient(90deg, #fff 0%, var(--saffron-soft) 100%)',
+            background: '#fff7ed',
+            borderColor: '#fed7aa',
           }}
         >
           <div>
-            <strong style={{ color: 'var(--navy)', display: 'block' }}>
+            <strong style={{ color: 'var(--brand-dark)', display: 'block', fontSize: '0.94rem' }}>
               राजकीय नोंदणी अर्ज / Political Registration Form
             </strong>
-            <span style={{ fontSize: '0.88rem', color: 'var(--muted)' }}>
-              Fill the form below to receive your instant Digital Membership Card with QR verification.
+            <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+              Submit to get your instant Digital ID Card with QR verification.
             </span>
           </div>
           <button type="button" className="btn btn-outline" onClick={onOpenShareQr}>
-            <QrCode size={16} />
-            <span>Share Form QR</span>
+            <QrCode size={15} />
+            <span>Share Form</span>
           </button>
         </div>
 
@@ -460,7 +461,7 @@ export default function RegisterPage({ onOpenShareQr }) {
           <button
             type="submit"
             className="btn btn-primary"
-            style={{ width: '100%', marginTop: 18, padding: '14px', fontSize: '1.1rem' }}
+            style={{ width: '100%', marginTop: 14, padding: '10px 14px', fontSize: '0.95rem' }}
             disabled={submitting}
           >
             {submitting ? 'नोंदणी जतन करत आहे / Saving...' : 'नोंदणी करा / Register & Get Card'}
