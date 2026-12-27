@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiRequest } from '../api.js';
 import MembershipCard from '../components/MembershipCard.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 import { ShieldCheck, ArrowLeft } from 'lucide-react';
 
 export default function CardPage() {
   const { membershipId } = useParams();
+  const { isMr } = useLanguage();
   const [member, setMember] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -21,7 +23,7 @@ export default function CardPage() {
         }
       })
       .catch((err) => {
-        if (active) setError(err.message || 'Membership card not found.');
+        if (active) setError(err.message || (isMr ? 'ओळखपत्र सापडले नाही.' : 'Membership card not found.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -29,23 +31,23 @@ export default function CardPage() {
     return () => {
       active = false;
     };
-  }, [membershipId]);
+  }, [membershipId, isMr]);
 
   return (
     <div className="container">
       <div className="form-shell">
         {loading && (
           <div className="card-box" style={{ textAlign: 'center' }}>
-            Loading verified membership card...
+            {isMr ? 'ओळखपत्र लोड होत आहे...' : 'Loading verified membership card...'}
           </div>
         )}
 
         {!loading && error && (
           <div className="card-box" style={{ textAlign: 'center' }}>
             <div className="alert alert-error">{error}</div>
-            <Link to="/" className="btn btn-navy" style={{ marginTop: 16 }}>
-              <ArrowLeft size={16} />
-              <span>Go to Registration Form</span>
+            <Link to="/" className="btn btn-navy" style={{ marginTop: 14 }}>
+              <ArrowLeft size={15} />
+              <span>{isMr ? 'नोंदणी अर्जावर जा' : 'Go to Registration Form'}</span>
             </Link>
           </div>
         )}
@@ -58,25 +60,29 @@ export default function CardPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                background: '#eaf7f0',
+                background: '#f0fdf4',
                 color: 'var(--success)',
-                padding: '5px 12px',
+                padding: '4px 12px',
                 borderRadius: 999,
-                fontWeight: 800,
-                fontSize: '0.88rem',
-                marginBottom: 14,
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                marginBottom: 12,
               }}
             >
-              <ShieldCheck size={16} />
-              <span>Verified World Hindu Congress Member</span>
+              <ShieldCheck size={15} />
+              <span>
+                {isMr
+                  ? 'प्रमाणित स्वराज्य सारथी फाउंडेशन सदस्य'
+                  : 'Verified Swarajya Sarthi Foundation Member'}
+              </span>
             </div>
 
             <MembershipCard member={member} />
 
-            <div className="no-print" style={{ marginTop: 18 }}>
+            <div className="no-print" style={{ marginTop: 14 }}>
               <Link to="/" className="btn btn-outline">
-                <ArrowLeft size={16} />
-                <span>Back to Registration Form</span>
+                <ArrowLeft size={15} />
+                <span>{isMr ? 'नोंदणी अर्जावर परत जा' : 'Back to Registration Form'}</span>
               </Link>
             </div>
           </div>

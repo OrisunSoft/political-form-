@@ -1,7 +1,9 @@
 :root {
-  --brand: #ea580c;
-  --brand-dark: #c2410c;
-  --brand-light: #fff7ed;
+  --brand: #e13b17;
+  --brand-dark: #b91c1c;
+  --brand-saffron: #f97316;
+  --brand-green: #15803d;
+  --brand-light: #fff5f2;
   --bg: #f8fafc;
   --surface: #ffffff;
   --text: #0f172a;
@@ -39,14 +41,41 @@ textarea {
   font: inherit;
 }
 
-/* Compact Professional Topbar */
+/* Compact Professional Topbar with Logo Tricolor Accent */
 .topbar {
   background: #ffffff;
-  border-bottom: 2px solid var(--brand);
+  border-bottom: 3px solid transparent;
+  border-image: linear-gradient(90deg, #f97316 0%, #dc2626 50%, #15803d 100%) 1;
   position: sticky;
   top: 0;
   z-index: 40;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+/* Language Toggle Switch */
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.lang-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lang-btn.active {
+  background: var(--brand);
+  color: #ffffff;
 }
 
 .topbar-pill {
@@ -383,13 +412,13 @@ textarea {
   background: #ffffff;
   border-radius: 12px;
   overflow: hidden;
-  border: 1.5px solid #ea580c;
+  border: 1.5px solid #dc2626;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
   text-align: left;
 }
 
 .digital-card-banner {
-  background: linear-gradient(135deg, #ff7a18 0%, #ea580c 100%);
+  background: linear-gradient(135deg, #f97316 0%, #dc2626 100%);
   position: relative;
   padding: 14px 18px 60px;
   color: #ffffff;
@@ -447,7 +476,7 @@ textarea {
   right: -8%;
   bottom: 10px;
   height: 40px;
-  background: linear-gradient(90deg, #ffedd5 0%, #fed7aa 100%);
+  background: linear-gradient(90deg, #f97316 0%, #ffffff 50%, #15803d 100%);
   transform: rotate(-1.5deg);
   z-index: 1;
 }

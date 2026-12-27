@@ -5,19 +5,20 @@ import { jsPDF } from 'jspdf';
 import { Download, FileText, Printer, Copy, Check, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import BrandLogo from './BrandLogo.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
-const GENDER_MARATHI = {
-  Male: 'पुरुष / Male',
-  Female: 'स्त्री / Female',
-  Other: 'इतर / Other',
-  'Prefer not to say': 'सांगू इच्छित नाही',
+const GENDER_LABELS = {
+  Male: { mr: 'पुरुष', en: 'Male' },
+  Female: { mr: 'स्त्री', en: 'Female' },
+  Other: { mr: 'इतर', en: 'Other' },
+  'Prefer not to say': { mr: 'सांगू इच्छित नाही', en: 'Prefer not to say' },
 };
 
-const ROLE_MARATHI = {
-  Member: 'सदस्य / Member',
-  Volunteer: 'स्वयंसेवक / Volunteer',
-  'Booth worker': 'बूथ कार्यकर्ता / Booth worker',
-  Supporter: 'समर्थक / Supporter',
+const ROLE_LABELS = {
+  Member: { mr: 'सदस्य', en: 'Member' },
+  Volunteer: { mr: 'स्वयंसेवक', en: 'Volunteer' },
+  'Booth worker': { mr: 'बूथ कार्यकर्ता', en: 'Booth worker' },
+  Supporter: { mr: 'समर्थक', en: 'Supporter' },
 };
 
 function formatDob(dobValue) {
@@ -34,6 +35,7 @@ export default function MembershipCard({ member, showActions = true }) {
   const cardRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState('');
+  const { isMr } = useLanguage();
 
   if (!member) return null;
 
@@ -96,15 +98,24 @@ export default function MembershipCard({ member, showActions = true }) {
   return (
     <div className="id-card-wrapper">
       <div ref={cardRef} className="digital-card">
-        {/* Top Saffron & White Wave Header */}
+        {/* Top Tricolor-inspired Saffron & Red Header */}
         <div className="digital-card-banner">
           <div className="digital-card-header-row">
-            <BrandLogo size={74} />
+            <BrandLogo size={72} />
             <div className="digital-card-title-block">
-              <div className="digital-card-org">World Hindu Congress</div>
-              <div className="digital-card-badge-title">डिजिटल ओळखपत्र / DIGITAL ID CARD</div>
+              <div className="digital-card-org">
+                {isMr ? 'स्वराज्य सारथी फाउंडेशन' : 'Swarajya Sarthi Foundation'}
+              </div>
+              <div className="digital-card-badge-title">
+                {isMr ? 'डिजिटल ओळखपत्र' : 'DIGITAL ID CARD'}
+              </div>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, opacity: 0.95, marginTop: 2 }}>
+                Reg. No. Maha/2254/2026 • सेवा • समर्पण • परिवर्तन
+              </div>
             </div>
-            <div className="digital-card-seal secondary">भारत</div>
+            <div className="digital-card-seal secondary" style={{ color: '#15803d', borderColor: '#bbf7d0' }}>
+              पुणे
+            </div>
           </div>
 
           <div className="digital-card-wave-accent" />
@@ -121,55 +132,59 @@ export default function MembershipCard({ member, showActions = true }) {
           <div className="digital-card-info-grid">
             <div className="digital-card-col">
               <div>
-                <span className="dc-lbl">नाव:</span> {member.name}
+                <span className="dc-lbl">{isMr ? 'नाव:' : 'Name:'}</span> {member.name}
               </div>
               <div>
-                <span className="dc-lbl">जन्मतारीख:</span> {formatDob(member.dob)}
+                <span className="dc-lbl">{isMr ? 'जन्मतारीख:' : 'DOB:'}</span> {formatDob(member.dob)}
               </div>
               <div>
-                <span className="dc-lbl">लिंग:</span> {GENDER_MARATHI[member.gender] || member.gender}
+                <span className="dc-lbl">{isMr ? 'लिंग:' : 'Gender:'}</span>{' '}
+                {GENDER_LABELS[member.gender]?.[isMr ? 'mr' : 'en'] || member.gender}
               </div>
               <div>
-                <span className="dc-lbl">मोबाईल क्रमांक:</span> {member.mobile}
+                <span className="dc-lbl">{isMr ? 'मोबाईल:' : 'Mobile:'}</span> {member.mobile}
               </div>
               <div>
-                <span className="dc-lbl">राज्य:</span> {member.state || 'महाराष्ट्र / Maharashtra'}
+                <span className="dc-lbl">{isMr ? 'राज्य:' : 'State:'}</span>{' '}
+                {member.state || (isMr ? 'महाराष्ट्र' : 'Maharashtra')}
               </div>
             </div>
 
             <div className="digital-card-col">
               <div>
-                <span className="dc-lbl">जिल्हा:</span> {member.district}
+                <span className="dc-lbl">{isMr ? 'जिल्हा:' : 'District:'}</span> {member.district}
               </div>
               <div>
-                <span className="dc-lbl">तालुका/शहर:</span> {member.taluka}
+                <span className="dc-lbl">{isMr ? 'तालुका:' : 'Taluka:'}</span> {member.taluka}
               </div>
               <div>
-                <span className="dc-lbl">प्रभाग/गाव:</span> {member.area}
+                <span className="dc-lbl">{isMr ? 'प्रभाग/गाव:' : 'Ward/Village:'}</span> {member.area}
               </div>
               <div>
-                <span className="dc-lbl">पिन कोड:</span> {member.pin}
+                <span className="dc-lbl">{isMr ? 'पिन कोड:' : 'PIN:'}</span> {member.pin}
               </div>
               <div>
-                <span className="dc-lbl">सहभाग:</span>{' '}
-                <span className="id-card-role-pill">{ROLE_MARATHI[member.role] || member.role}</span>
+                <span className="dc-lbl">{isMr ? 'सहभाग:' : 'Role:'}</span>{' '}
+                <span className="id-card-role-pill">
+                  {ROLE_LABELS[member.role]?.[isMr ? 'mr' : 'en'] || member.role}
+                </span>
               </div>
             </div>
           </div>
 
           <div className="digital-card-qr-col">
             <div className="digital-card-member-no">
-              सदस्य क्रमांक: <strong>{member.membership_id}</strong>
+              {isMr ? 'सदस्य क्र.:' : 'Member ID:'} <strong>{member.membership_id}</strong>
             </div>
             <div className="id-card-qr-box" title="Scan to verify digital card on website">
               <QRCodeSVG
                 value={cardUrl}
-                size={92}
+                size={88}
                 bgColor="#ffffff"
-                fgColor="#141c40"
+                fgColor="#0f172a"
                 level="M"
               />
-              <span className="id-card-qr-caption">Scan to Verify</span>
+              <span className="id-card-qr-caption">{isMr ? 'स्कॅन करा' : 'Scan to Verify'}</span>
             </div>
           </div>
         </div>
@@ -180,10 +195,10 @@ export default function MembershipCard({ member, showActions = true }) {
           className="no-print"
           style={{
             display: 'flex',
-            gap: 10,
+            gap: 8,
             flexWrap: 'wrap',
             justifyContent: 'center',
-            marginTop: 18,
+            marginTop: 14,
           }}
         >
           <button
@@ -192,8 +207,12 @@ export default function MembershipCard({ member, showActions = true }) {
             onClick={handleDownloadPdf}
             disabled={Boolean(downloading)}
           >
-            <FileText size={16} />
-            <span>{downloading === 'pdf' ? 'Generating PDF...' : 'Download Card PDF'}</span>
+            <FileText size={15} />
+            <span>
+              {downloading === 'pdf'
+                ? isMr ? 'PDF तयार होत आहे...' : 'Generating PDF...'
+                : isMr ? 'PDF डाउनलोड' : 'Download PDF'}
+            </span>
           </button>
 
           <button
@@ -202,23 +221,23 @@ export default function MembershipCard({ member, showActions = true }) {
             onClick={handleDownloadPng}
             disabled={Boolean(downloading)}
           >
-            <Download size={16} />
-            <span>{downloading === 'png' ? 'Preparing...' : 'Download PNG'}</span>
+            <Download size={15} />
+            <span>{isMr ? 'PNG डाउनलोड' : 'Download PNG'}</span>
           </button>
 
           <button type="button" className="btn btn-navy" onClick={() => window.print()}>
-            <Printer size={16} />
-            <span>Print Card</span>
+            <Printer size={15} />
+            <span>{isMr ? 'प्रिंट' : 'Print'}</span>
           </button>
 
           <button type="button" className="btn btn-outline" onClick={handleCopyLink}>
-            {copied ? <Check size={16} /> : <Copy size={16} />}
-            <span>{copied ? 'Link Copied' : 'Copy Card Link'}</span>
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+            <span>{copied ? (isMr ? 'कॉपी झाले' : 'Copied') : (isMr ? 'लिंक कॉपी' : 'Copy Link')}</span>
           </button>
 
           <Link to={`/card/${member.membership_id}`} className="btn btn-outline">
-            <ExternalLink size={16} />
-            <span>Open Card Page</span>
+            <ExternalLink size={15} />
+            <span>{isMr ? 'कार्ड उघडा' : 'Open Card'}</span>
           </Link>
         </div>
       )}

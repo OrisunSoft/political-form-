@@ -49,7 +49,7 @@ export default function AdminLoginPage() {
             <div>
               <h2 style={{ margin: 0, color: 'var(--navy)', fontSize: '1.3rem' }}>Admin Sign In</h2>
               <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
-                World Hindu Congress Dashboard
+                Swarajya Sarthi Foundation Dashboard
               </div>
             </div>
           </div>

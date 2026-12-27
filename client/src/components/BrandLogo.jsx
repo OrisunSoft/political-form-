@@ -1,8 +1,8 @@
-export default function BrandLogo({ size = 50, className = '' }) {
+export default function BrandLogo({ size = 40, className = '' }) {
   return (
     <img
-      src="/whc-logo.jpg"
-      alt="World Hindu Congress Logo"
+      src="/ssf-logo.jpg"
+      alt="Swarajya Sarthi Foundation Logo"
       width={size}
       height={size}
       className={className}
@@ -13,7 +13,7 @@ export default function BrandLogo({ size = 50, className = '' }) {
         objectFit: 'cover',
         background: '#ffffff',
         border: '2px solid #ffffff',
-        boxShadow: '0 4px 14px rgba(234, 88, 12, 0.24)',
+        boxShadow: '0 2px 8px rgba(220, 38, 38, 0.22)',
         flexShrink: 0,
         display: 'block',
       }}

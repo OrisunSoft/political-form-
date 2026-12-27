@@ -25,7 +25,7 @@ app.use(
 app.use(express.json({ limit: '5mb' }));
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'World Hindu Congress API' });
+  res.json({ status: 'ok', service: 'Swarajya Sarthi Foundation API' });
 });
 
 app.use('/api/registrations', registrationsRouter);
@@ -44,7 +44,7 @@ if (fs.existsSync(clientDist)) {
 initDatabase()
   .then(() => {
     app.listen(PORT, () => {
-      console.log(`World Hindu Congress API running at http://localhost:${PORT}`);
+      console.log(`Swarajya Sarthi Foundation API running at http://localhost:${PORT}`);
     });
   })
   .catch((err) => {

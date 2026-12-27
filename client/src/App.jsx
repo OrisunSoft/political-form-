@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Routes, Route } from 'react-router-dom';
+import { LanguageProvider } from './context/LanguageContext.jsx';
 import Navbar from './components/Navbar.jsx';
 import ShareQrModal from './components/ShareQrModal.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
@@ -12,7 +13,7 @@ export default function App() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
 
   return (
-    <>
+    <LanguageProvider>
       <Navbar onOpenShareQr={() => setShareModalOpen(true)} />
       <Routes>
         <Route path="/" element={<RegisterPage onOpenShareQr={() => setShareModalOpen(true)} />} />
@@ -22,6 +23,6 @@ export default function App() {
         <Route path="/admin" element={<AdminDashboardPage onOpenShareQr={() => setShareModalOpen(true)} />} />
       </Routes>
       <ShareQrModal isOpen={shareModalOpen} onClose={() => setShareModalOpen(false)} />
-    </>
+    </LanguageProvider>
   );
 }

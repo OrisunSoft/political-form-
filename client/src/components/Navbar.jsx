@@ -1,9 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
 import BrandLogo from './BrandLogo.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
-/* Custom crisp inline SVG shortcut icons */
 const IconRegister = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
     <circle cx="9" cy="7" r="4" />
     <path d="M19 8v6M16 11h6" />
@@ -11,7 +11,7 @@ const IconRegister = () => (
 );
 
 const IconCard = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
     <rect x="2" y="5" width="20" height="14" rx="3" />
     <circle cx="8" cy="12" r="2.2" />
     <path d="M13 10h5M13 14h4" />
@@ -19,7 +19,7 @@ const IconCard = () => (
 );
 
 const IconShareForm = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="18" cy="5" r="3" />
     <circle cx="6" cy="12" r="3" />
     <circle cx="18" cy="19" r="3" />
@@ -29,6 +29,7 @@ const IconShareForm = () => (
 
 export default function Navbar({ onOpenShareQr }) {
   const location = useLocation();
+  const { lang, setLang, isMr } = useLanguage();
   const isHome = location.pathname === '/';
   const isFind = location.pathname === '/find-card';
 
@@ -37,44 +38,70 @@ export default function Navbar({ onOpenShareQr }) {
       <header className="topbar no-print">
         <div className="topbar-pill">
           <Link to="/" className="brand">
-            <BrandLogo size={38} />
+            <BrandLogo size={40} />
             <div>
-              <h1 className="brand-title">World Hindu Congress</h1>
-              <div className="brand-sub">राजकीय नोंदणी अर्ज • Registration Portal</div>
+              <h1 className="brand-title">
+                {isMr ? 'स्वराज्य सारथी फाउंडेशन' : 'Swarajya Sarthi Foundation'}
+              </h1>
+              <div className="brand-sub">
+                {isMr
+                  ? 'सेवा • समर्पण • परिवर्तन | Reg. No. Maha/2254/2026'
+                  : 'Service • Dedication • Transformation | Reg. No. Maha/2254/2026'}
+              </div>
             </div>
           </Link>
 
-          {/* Desktop Segmented Glass Navigation */}
-          <nav className="nav-desktop">
-            <Link to="/" className={`nav-pill-item ${isHome ? 'active' : ''}`}>
-              <IconRegister />
-              <span>Register</span>
-            </Link>
-            <Link to="/find-card" className={`nav-pill-item ${isFind ? 'active' : ''}`}>
-              <IconCard />
-              <span>Find Card</span>
-            </Link>
-            <button type="button" className="nav-pill-item qr-highlight" onClick={onOpenShareQr}>
-              <IconShareForm />
-              <span>Share Form</span>
-            </button>
-          </nav>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {/* Marathi / English Language Toggle */}
+            <div className="lang-toggle" role="group" aria-label="Language switcher">
+              <button
+                type="button"
+                className={`lang-btn ${lang === 'mr' ? 'active' : ''}`}
+                onClick={() => setLang('mr')}
+              >
+                मराठी
+              </button>
+              <button
+                type="button"
+                className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
+                onClick={() => setLang('en')}
+              >
+                EN
+              </button>
+            </div>
+
+            {/* Desktop Navigation */}
+            <nav className="nav-desktop">
+              <Link to="/" className={`nav-pill-item ${isHome ? 'active' : ''}`}>
+                <IconRegister />
+                <span>{isMr ? 'नोंदणी' : 'Register'}</span>
+              </Link>
+              <Link to="/find-card" className={`nav-pill-item ${isFind ? 'active' : ''}`}>
+                <IconCard />
+                <span>{isMr ? 'कार्ड शोधा' : 'Find Card'}</span>
+              </Link>
+              <button type="button" className="nav-pill-item qr-highlight" onClick={onOpenShareQr}>
+                <IconShareForm />
+                <span>{isMr ? 'शेअर करा' : 'Share Form'}</span>
+              </button>
+            </nav>
+          </div>
         </div>
       </header>
 
-      {/* Mobile Floating Apple-style SVG Shortcut Dock */}
+      {/* Mobile Compact Bottom Shortcut Bar */}
       <nav className="mobile-dock no-print" aria-label="Quick shortcuts">
         <Link to="/" className={`mobile-dock-item ${isHome ? 'active' : ''}`} title="Register">
           <IconRegister />
-          <span>Register</span>
+          <span>{isMr ? 'नोंदणी' : 'Register'}</span>
         </Link>
         <Link to="/find-card" className={`mobile-dock-item ${isFind ? 'active' : ''}`} title="Find Card">
           <IconCard />
-          <span>Card</span>
+          <span>{isMr ? 'कार्ड' : 'Card'}</span>
         </Link>
-        <button type="button" className="mobile-dock-item qr" onClick={onOpenShareQr} title="Share Form & QR">
+        <button type="button" className="mobile-dock-item qr" onClick={onOpenShareQr} title="Share Form">
           <IconShareForm />
-          <span>Share</span>
+          <span>{isMr ? 'शेअर' : 'Share'}</span>
         </button>
       </nav>
     </>
