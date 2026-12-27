@@ -750,9 +750,13 @@ tr:hover td {
   .digital-card-banner {
     padding: 10px 12px 42px;
   }
-  .digital-card-header-row img {
+  .nav-brand-logo {
     width: 44px !important;
     height: 44px !important;
+  }
+  .digital-card-header-row img {
+    width: 56px !important;
+    height: 56px !important;
   }
   .digital-card-seal.secondary {
     width: 36px;

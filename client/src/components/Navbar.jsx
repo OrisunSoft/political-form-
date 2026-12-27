@@ -38,7 +38,7 @@ export default function Navbar({ onOpenShareQr }) {
       <header className="topbar no-print">
         <div className="topbar-pill">
           <Link to="/" className="brand">
-            <BrandLogo size={40} />
+            <BrandLogo size={54} className="nav-brand-logo" />
             <div>
               <h1 className="brand-title">
                 {isMr ? 'स्वराज्य सारथी फाउंडेशन' : 'Swarajya Sarthi Foundation'}

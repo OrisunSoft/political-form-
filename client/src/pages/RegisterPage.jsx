@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiRequest } from '../api.js';
 import MembershipCard from '../components/MembershipCard.jsx';
+import BrandLogo from '../components/BrandLogo.jsx';
 import { DISTRICT_NAMES, MAHARASHTRA_DISTRICTS } from '../data/maharashtraLocations.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { CheckCircle2, RotateCcw, QrCode, UploadCloud } from 'lucide-react';
@@ -207,25 +208,28 @@ export default function RegisterPage({ onOpenShareQr }) {
           className="card-box"
           style={{
             marginBottom: 12,
-            padding: '10px 14px',
+            padding: '12px 16px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 10,
+            gap: 12,
             flexWrap: 'wrap',
             background: '#fff5f2',
             borderColor: '#fecaca',
           }}
         >
-          <div>
-            <strong style={{ color: 'var(--brand-dark)', display: 'block', fontSize: '0.94rem' }}>
-              {isMr ? 'सदस्य नोंदणी अर्ज' : 'Member Registration Form'}
-            </strong>
-            <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-              {isMr
-                ? 'नोंदणी पूर्ण करून तुमचे डिजिटल ओळखपत्र व QR कोड त्वरित मिळवा.'
-                : 'Submit to get your instant Digital ID Card with QR verification.'}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <BrandLogo size={54} />
+            <div>
+              <strong style={{ color: 'var(--brand-dark)', display: 'block', fontSize: '0.96rem' }}>
+                {isMr ? 'सदस्य नोंदणी अर्ज' : 'Member Registration Form'}
+              </strong>
+              <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+                {isMr
+                  ? 'नोंदणी पूर्ण करून तुमचे डिजिटल ओळखपत्र व QR कोड त्वरित मिळवा.'
+                  : 'Submit to get your instant Digital ID Card with QR verification.'}
+              </span>
+            </div>
           </div>
           <button type="button" className="btn btn-outline" onClick={onOpenShareQr}>
             <QrCode size={15} />

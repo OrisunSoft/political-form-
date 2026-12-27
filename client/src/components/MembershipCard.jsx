@@ -101,7 +101,7 @@ export default function MembershipCard({ member, showActions = true }) {
         {/* Top Tricolor-inspired Saffron & Red Header */}
         <div className="digital-card-banner">
           <div className="digital-card-header-row">
-            <BrandLogo size={72} />
+            <BrandLogo size={88} />
             <div className="digital-card-title-block">
               <div className="digital-card-org">
                 {isMr ? 'स्वराज्य सारथी फाउंडेशन' : 'Swarajya Sarthi Foundation'}
