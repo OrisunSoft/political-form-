@@ -109,6 +109,12 @@ export default function RegisterPage({ onOpenShareQr }) {
       setError(isMr ? 'अर्जदाराचे वय किमान १८ वर्षे असणे आवश्यक आहे.' : 'Applicant must be at least 18 years old.');
       return;
     }
+    if (!/^[0-9]{12}$/.test(form.aadhaar_no)) {
+      setError(
+        isMr ? 'कृपया वैध १२ अंकी आधार क्रमांक टाका.' : 'Please enter a valid 12-digit Aadhaar number.'
+      );
+      return;
+    }
     if (!photo) {
       setError(isMr ? 'कृपया पासपोर्ट फोटो अपलोड करा.' : 'Please upload a passport-style photo.');
       return;
@@ -307,7 +313,7 @@ export default function RegisterPage({ onOpenShareQr }) {
 
             <div className="form-group">
               <label htmlFor="aadhaar_no">
-                {isMr ? 'आधार क्रमांक (ऐच्छिक)' : 'Aadhaar Number (Optional)'}
+                {isMr ? 'आधार क्रमांक *' : 'Aadhaar Number *'}
               </label>
               <input
                 id="aadhaar_no"
@@ -325,6 +331,7 @@ export default function RegisterPage({ onOpenShareQr }) {
                   }))
                 }
                 placeholder={isMr ? '१२ अंकी आधार क्रमांक' : '12-digit Aadhaar number'}
+                required
               />
             </div>
           </div>

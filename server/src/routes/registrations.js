@@ -76,8 +76,8 @@ router.post('/', async (req, res) => {
     if (!/^[6-9][0-9]{9}$/.test(cleanMobile)) {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
     }
-    if (cleanAadhaar && !/^[0-9]{12}$/.test(cleanAadhaar)) {
-      return res.status(400).json({ error: 'Aadhaar number must be exactly 12 digits.' });
+    if (!/^[0-9]{12}$/.test(cleanAadhaar)) {
+      return res.status(400).json({ error: 'Please enter a valid 12-digit Aadhaar number.' });
     }
     if (!cleanAddress || cleanAddress.length > 300) {
       return res.status(400).json({ error: 'Please enter a valid address (max 300 characters).' });

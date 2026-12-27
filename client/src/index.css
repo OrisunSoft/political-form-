@@ -420,7 +420,7 @@ textarea {
 .digital-card-banner {
   background: linear-gradient(135deg, #f97316 0%, #dc2626 100%);
   position: relative;
-  padding: 14px 18px 60px;
+  padding: 14px 18px 56px;
   color: #ffffff;
   overflow: hidden;
 }
@@ -456,18 +456,20 @@ textarea {
 .digital-card-org {
   font-size: 1rem;
   font-weight: 800;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.3px;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .digital-card-badge-title {
   display: inline-block;
-  margin-top: 3px;
-  padding: 2px 12px;
+  margin-top: 4px;
+  padding: 2px 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  font-size: 1.05rem;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 0.96rem;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .digital-card-wave-accent {
@@ -495,9 +497,9 @@ textarea {
 .digital-card-photo-box {
   position: relative;
   z-index: 3;
-  width: 112px;
-  height: 126px;
-  margin: 8px auto -50px;
+  width: 108px;
+  height: 120px;
+  margin: 14px auto -44px;
   border-radius: 10px;
   overflow: hidden;
   border: 3px solid #ffffff;
@@ -513,7 +515,7 @@ textarea {
 }
 
 .digital-card-body {
-  padding: 18px 20px;
+  padding: 24px 20px 18px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -565,12 +567,13 @@ textarea {
   border-radius: 4px;
   font-size: 0.78rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .id-card-qr-box {
   border: 1px solid #fdba74;
   border-radius: 6px;
-  padding: 5px;
+  padding: 5px 6px;
   background: #ffffff;
   display: flex;
   flex-direction: column;
@@ -579,11 +582,12 @@ textarea {
 }
 
 .id-card-qr-caption {
-  font-size: 0.56rem;
+  font-size: 0.58rem;
   font-weight: 800;
   color: var(--brand-dark);
-  margin-top: 2px;
+  margin-top: 3px;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 /* Compact Admin Dashboard */
