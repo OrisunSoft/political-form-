@@ -27,6 +27,7 @@ import {
   CreditCard,
   LogOut,
   RefreshCw,
+  Pencil,
   X,
 } from 'lucide-react';
 import { apiRequest, downloadAdminExcel, getAdminToken, setAdminToken } from '../api.js';
@@ -48,8 +49,11 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
 
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [updatingRoleId, setUpdatingRoleId] = useState(null);
   const [error, setError] = useState('');
   const [selectedMember, setSelectedMember] = useState(null);
+  const [editingMember, setEditingMember] = useState(null);
 
   const loadData = useCallback(async () => {
     const token = getAdminToken();
@@ -134,6 +138,63 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
       loadData();
     } catch (err) {
       setError(err.message || 'Failed to delete registration.');
+    }
+  };
+
+  const handleRoleChange = async (member, newRole) => {
+    if (member.role === newRole) return;
+    try {
+      setUpdatingRoleId(member.id);
+      setError('');
+      await apiRequest(`/api/admin/registrations/${member.id}`, {
+        method: 'PATCH',
+        auth: true,
+        body: JSON.stringify({ role: newRole }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Failed to update role.');
+    } finally {
+      setUpdatingRoleId(null);
+    }
+  };
+
+  const openEditModal = (member) => {
+    setEditingMember({
+      ...member,
+      dob: String(member.dob).slice(0, 10),
+    });
+  };
+
+  const handleEditSave = async (e) => {
+    e.preventDefault();
+    if (!editingMember) return;
+    try {
+      setSavingEdit(true);
+      setError('');
+      await apiRequest(`/api/admin/registrations/${editingMember.id}`, {
+        method: 'PATCH',
+        auth: true,
+        body: JSON.stringify({
+          name: editingMember.name,
+          dob: editingMember.dob,
+          gender: editingMember.gender,
+          mobile: editingMember.mobile,
+          address: editingMember.address,
+          area: editingMember.area,
+          taluka: editingMember.taluka,
+          district: editingMember.district,
+          state: editingMember.state,
+          pin: editingMember.pin,
+          role: editingMember.role,
+        }),
+      });
+      setEditingMember(null);
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Failed to update member details.');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -478,7 +539,19 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
                     <td>{u.mobile}</td>
                     <td>{u.gender}</td>
                     <td>
-                      <span className="id-card-role-pill">{u.role}</span>
+                      <select
+                        className="form-control"
+                        style={{ padding: '4px 8px', fontSize: '0.8rem', minWidth: 120 }}
+                        value={u.role}
+                        disabled={updatingRoleId === u.id}
+                        onChange={(e) => handleRoleChange(u, e.target.value)}
+                        aria-label={`Change role for ${u.name}`}
+                      >
+                        <option value="Member">Member</option>
+                        <option value="Volunteer">Volunteer</option>
+                        <option value="Booth worker">Booth worker</option>
+                        <option value="Supporter">Supporter</option>
+                      </select>
                     </td>
                     <td>
                       <div>
@@ -496,20 +569,30 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
                         <button
                           type="button"
                           className="btn btn-outline"
-                          style={{ padding: '6px 10px', fontSize: '0.82rem' }}
+                          style={{ padding: '5px 9px', fontSize: '0.8rem' }}
+                          onClick={() => openEditModal(u)}
+                          title="Edit member"
+                        >
+                          <Pencil size={13} />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ padding: '5px 9px', fontSize: '0.8rem' }}
                           onClick={() => setSelectedMember(u)}
                         >
-                          <CreditCard size={14} />
+                          <CreditCard size={13} />
                           <span>Card</span>
                         </button>
                         <button
                           type="button"
                           className="btn btn-danger"
-                          style={{ padding: '6px 9px' }}
+                          style={{ padding: '5px 8px' }}
                           onClick={() => handleDelete(u)}
                           title="Delete registration"
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={13} />
                         </button>
                       </div>
                     </td>
@@ -554,6 +637,166 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
           </div>
         </div>
       </div>
+
+      {/* Edit Member Modal */}
+      {editingMember && (
+        <div className="modal-backdrop" onClick={() => setEditingMember(null)}>
+          <div
+            className="modal-panel"
+            style={{ maxWidth: 560, maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setEditingMember(null)}
+              aria-label="Close"
+              style={{
+                position: 'absolute',
+                top: 12,
+                right: 12,
+                background: '#f1f5f9',
+                border: 'none',
+                borderRadius: '50%',
+                width: 30,
+                height: 30,
+                display: 'grid',
+                placeItems: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={16} />
+            </button>
+            <h3 style={{ margin: '0 0 12px', color: 'var(--brand-dark)', fontSize: '1.08rem' }}>
+              Edit Member — {editingMember.membership_id}
+            </h3>
+
+            <form onSubmit={handleEditSave} className="form-grid">
+              <div className="form-group full">
+                <label>Full Name</label>
+                <input
+                  className="form-control"
+                  value={editingMember.name}
+                  onChange={(e) => setEditingMember({ ...editingMember, name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Date of Birth</label>
+                <input
+                  type="date"
+                  className="form-control"
+                  value={editingMember.dob}
+                  onChange={(e) => setEditingMember({ ...editingMember, dob: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Gender</label>
+                <select
+                  className="form-control"
+                  value={editingMember.gender}
+                  onChange={(e) => setEditingMember({ ...editingMember, gender: e.target.value })}
+                  required
+                >
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Other">Other</option>
+                  <option value="Prefer not to say">Prefer not to say</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Mobile Number</label>
+                <input
+                  className="form-control"
+                  pattern="[6-9][0-9]{9}"
+                  maxLength={10}
+                  value={editingMember.mobile}
+                  onChange={(e) => setEditingMember({ ...editingMember, mobile: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Role</label>
+                <select
+                  className="form-control"
+                  value={editingMember.role}
+                  onChange={(e) => setEditingMember({ ...editingMember, role: e.target.value })}
+                >
+                  <option value="Member">Member</option>
+                  <option value="Volunteer">Volunteer</option>
+                  <option value="Booth worker">Booth worker</option>
+                  <option value="Supporter">Supporter</option>
+                </select>
+              </div>
+
+              <div className="form-group full">
+                <label>Address</label>
+                <input
+                  className="form-control"
+                  value={editingMember.address}
+                  onChange={(e) => setEditingMember({ ...editingMember, address: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Ward / Village</label>
+                <input
+                  className="form-control"
+                  value={editingMember.area}
+                  onChange={(e) => setEditingMember({ ...editingMember, area: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Taluka</label>
+                <input
+                  className="form-control"
+                  value={editingMember.taluka}
+                  onChange={(e) => setEditingMember({ ...editingMember, taluka: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>District</label>
+                <input
+                  className="form-control"
+                  value={editingMember.district}
+                  onChange={(e) => setEditingMember({ ...editingMember, district: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>PIN Code</label>
+                <input
+                  className="form-control"
+                  pattern="[1-9][0-9]{5}"
+                  maxLength={6}
+                  value={editingMember.pin}
+                  onChange={(e) => setEditingMember({ ...editingMember, pin: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="form-group full" style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
+                <button type="button" className="btn btn-outline" onClick={() => setEditingMember(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={savingEdit}>
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Member Card Preview Modal */}
       {selectedMember && (

@@ -275,6 +275,88 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
   }
 });
 
+// PATCH /api/admin/registrations/:id - Update user details and/or role
+router.patch('/registrations/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid registration ID.' });
+    }
+
+    const pool = getPool();
+    const [existingRows] = await pool.query('SELECT * FROM registrations WHERE id = ? LIMIT 1', [id]);
+    if (existingRows.length === 0) {
+      return res.status(404).json({ error: 'Registration not found.' });
+    }
+
+    const current = existingRows[0];
+    const body = req.body || {};
+
+    const ALLOWED_GENDERS = new Set(['Female', 'Male', 'Other', 'Prefer not to say']);
+    const ALLOWED_ROLES = new Set(['Member', 'Volunteer', 'Booth worker', 'Supporter']);
+
+    const name = body.name !== undefined ? String(body.name).trim() : current.name;
+    const dob = body.dob !== undefined ? String(body.dob).slice(0, 10) : String(current.dob).slice(0, 10);
+    const gender = body.gender !== undefined ? body.gender : current.gender;
+    const mobile = body.mobile !== undefined ? String(body.mobile).trim() : current.mobile;
+    const address = body.address !== undefined ? String(body.address).trim() : current.address;
+    const area = body.area !== undefined ? String(body.area).trim() : current.area;
+    const taluka = body.taluka !== undefined ? String(body.taluka).trim() : current.taluka;
+    const district = body.district !== undefined ? String(body.district).trim() : current.district;
+    const state = body.state !== undefined ? String(body.state).trim() : current.state;
+    const pin = body.pin !== undefined ? String(body.pin).trim() : current.pin;
+    const role = body.role !== undefined ? body.role : current.role;
+
+    if (!name || name.length > 100) {
+      return res.status(400).json({ error: 'Please enter a valid full name (max 100 characters).' });
+    }
+    if (!ALLOWED_GENDERS.has(gender)) {
+      return res.status(400).json({ error: 'Please select a valid gender.' });
+    }
+    if (!ALLOWED_ROLES.has(role)) {
+      return res.status(400).json({ error: 'Please select a valid role.' });
+    }
+    if (!/^[6-9][0-9]{9}$/.test(mobile)) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
+    }
+    if (!address || address.length > 300) {
+      return res.status(400).json({ error: 'Please enter a valid address (max 300 characters).' });
+    }
+    if (!area || !taluka || !district) {
+      return res.status(400).json({ error: 'Ward/Village, Taluka, and District are required.' });
+    }
+    if (!/^[1-9][0-9]{5}$/.test(pin)) {
+      return res.status(400).json({ error: 'Please enter a valid 6-digit PIN code.' });
+    }
+
+    const [dupMobile] = await pool.query(
+      'SELECT id FROM registrations WHERE mobile = ? AND id != ? LIMIT 1',
+      [mobile, id]
+    );
+    if (dupMobile.length > 0) {
+      return res.status(409).json({ error: 'Another member is already registered with this mobile number.' });
+    }
+
+    await pool.query(
+      `UPDATE registrations
+       SET name = ?, dob = ?, gender = ?, mobile = ?, address = ?, area = ?, taluka = ?, district = ?, state = ?, pin = ?, role = ?
+       WHERE id = ?`,
+      [name, dob, gender, mobile, address, area, taluka, district, state || 'Maharashtra', pin, role, id]
+    );
+
+    const [updatedRows] = await pool.query(
+      `SELECT id, membership_id, name, dob, gender, mobile, address, area, taluka, district, state, pin, role, photo, created_at
+       FROM registrations WHERE id = ? LIMIT 1`,
+      [id]
+    );
+
+    return res.json({ message: 'Registration updated successfully.', member: updatedRows[0] });
+  } catch (err) {
+    console.error('Update registration error:', err);
+    return res.status(500).json({ error: 'Failed to update registration.' });
+  }
+});
+
 // DELETE /api/admin/registrations/:id - Delete a registration
 router.delete('/registrations/:id', requireAdmin, async (req, res) => {
   try {
