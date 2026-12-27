@@ -2,6 +2,7 @@
   "name": "world-hindu-congress-portal",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "npm install --prefix server && npm install --prefix client && npm run build --prefix client",
     "start": "node server/src/index.js"
