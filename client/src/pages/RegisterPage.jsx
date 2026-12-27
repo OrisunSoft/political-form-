@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { apiRequest } from '../api.js';
 import MembershipCard from '../components/MembershipCard.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
+import PhotoCropModal from '../components/PhotoCropModal.jsx';
 import { DISTRICT_NAMES, MAHARASHTRA_DISTRICTS } from '../data/maharashtraLocations.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { CheckCircle2, RotateCcw, QrCode, UploadCloud } from 'lucide-react';
@@ -27,6 +28,7 @@ export default function RegisterPage({ onOpenShareQr }) {
   const [customDistrict, setCustomDistrict] = useState('');
   const [customTaluka, setCustomTaluka] = useState('');
   const [photo, setPhoto] = useState('');
+  const [cropSource, setCropSource] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [registeredMember, setRegisteredMember] = useState(null);
@@ -62,33 +64,23 @@ export default function RegisterPage({ onOpenShareQr }) {
   const handlePhotoChange = (e) => {
     setError('');
     const file = e.target.files?.[0];
-    if (!file) {
-      setPhoto('');
-      return;
-    }
-
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      const scale = Math.min(1, 900 / Math.max(img.width, img.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const compressed = canvas.toDataURL('image/jpeg', 0.82);
-      setPhoto(compressed);
-      URL.revokeObjectURL(objectUrl);
-    };
-    img.onerror = () => {
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
       setError(
         isMr
           ? 'हा फोटो वाचता आला नाही. कृपया JPG किंवा PNG फोटो निवडा.'
           : 'This photo could not be read. Please choose a valid JPG or PNG image.'
       );
-      URL.revokeObjectURL(objectUrl);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCropSource(reader.result);
+      }
     };
-    img.src = objectUrl;
+    reader.readAsDataURL(file);
   };
 
   const validateAdult = (dobStr) => {
@@ -528,6 +520,15 @@ export default function RegisterPage({ onOpenShareQr }) {
           </button>
         </form>
       </div>
+
+      <PhotoCropModal
+        imageSrc={cropSource}
+        onCancel={() => setCropSource('')}
+        onConfirm={(croppedDataUrl) => {
+          setPhoto(croppedDataUrl);
+          setCropSource('');
+        }}
+      />
     </div>
   );
 }

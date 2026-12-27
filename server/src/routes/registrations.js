@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import { getPool } from '../db.js';
 
 const router = express.Router();
@@ -20,8 +21,9 @@ function isAdult(dobStr) {
 
 function generateMembershipId() {
   const year = new Date().getFullYear();
-  const randomDigits = String(Math.floor(100000 + Math.random() * 900000));
-  return `SSF-${year}-${randomDigits}`;
+  const num = crypto.randomInt(100000, 999999);
+  const suffix = crypto.randomBytes(1).toString('hex').toUpperCase();
+  return `SSF-${year}-${num}${suffix}`;
 }
 
 function toPublicMember(row) {
@@ -33,7 +35,7 @@ function toPublicMember(row) {
   };
 }
 
-// POST /api/registrations - Register a new member
+// POST /api/registrations - High-concurrency single-query registration
 router.post('/', async (req, res) => {
   try {
     const {
@@ -99,59 +101,75 @@ router.post('/', async (req, res) => {
     }
 
     const pool = getPool();
-    const [existing] = await pool.query(
-      'SELECT membership_id FROM registrations WHERE mobile = ? LIMIT 1',
-      [cleanMobile]
-    );
-    if (existing.length > 0) {
-      return res.status(409).json({
-        error: `This mobile number is already registered (ID: ${existing[0].membership_id}).`,
-        membershipId: existing[0].membership_id,
-      });
-    }
-
     let membershipId = generateMembershipId();
-    for (let i = 0; i < 5; i++) {
-      const [dup] = await pool.query(
-        'SELECT id FROM registrations WHERE membership_id = ? LIMIT 1',
-        [membershipId]
-      );
-      if (dup.length === 0) break;
-      membershipId = generateMembershipId();
+    let insertResult = null;
+
+    // Single INSERT with retry only on rare membership_id collision
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const [result] = await pool.query(
+          `INSERT INTO registrations
+            (membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, consent)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            membershipId,
+            cleanName,
+            dob,
+            gender,
+            cleanMobile,
+            cleanAadhaar,
+            cleanAddress,
+            cleanArea,
+            cleanTaluka,
+            cleanDistrict,
+            cleanState,
+            cleanPin,
+            cleanRole,
+            photo,
+            Boolean(consent),
+          ]
+        );
+        insertResult = result;
+        break;
+      } catch (err) {
+        if (err.code === 'ER_DUP_ENTRY') {
+          if (String(err.message).includes('mobile')) {
+            const [existing] = await pool.query(
+              'SELECT membership_id FROM registrations WHERE mobile = ? LIMIT 1',
+              [cleanMobile]
+            );
+            return res.status(409).json({
+              error: `This mobile number is already registered (ID: ${existing[0]?.membership_id || ''}).`,
+              membershipId: existing[0]?.membership_id,
+            });
+          }
+          membershipId = generateMembershipId();
+          continue;
+        }
+        throw err;
+      }
     }
-
-    const [result] = await pool.query(
-      `INSERT INTO registrations
-        (membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, consent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        membershipId,
-        cleanName,
-        dob,
-        gender,
-        cleanMobile,
-        cleanAadhaar || null,
-        cleanAddress,
-        cleanArea,
-        cleanTaluka,
-        cleanDistrict,
-        cleanState,
-        cleanPin,
-        cleanRole,
-        photo,
-        Boolean(consent),
-      ]
-    );
-
-    const [rows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
-       FROM registrations WHERE id = ?`,
-      [result.insertId]
-    );
 
     return res.status(201).json({
       message: 'Registration successful.',
-      member: toPublicMember(rows[0]),
+      member: {
+        id: insertResult.insertId,
+        membership_id: membershipId,
+        name: cleanName,
+        dob,
+        gender,
+        mobile: cleanMobile,
+        aadhaar_last4: cleanAadhaar.slice(-4),
+        address: cleanAddress,
+        area: cleanArea,
+        taluka: cleanTaluka,
+        district: cleanDistrict,
+        state: cleanState,
+        pin: cleanPin,
+        role: cleanRole,
+        photo,
+        created_at: new Date().toISOString(),
+      },
     });
   } catch (err) {
     console.error('Error creating registration:', err);

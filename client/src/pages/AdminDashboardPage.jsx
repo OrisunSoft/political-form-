@@ -41,6 +41,7 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
 
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [genderFilter, setGenderFilter] = useState('ALL');
@@ -55,7 +56,24 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
   const [selectedMember, setSelectedMember] = useState(null);
   const [editingMember, setEditingMember] = useState(null);
 
-  const loadData = useCallback(async () => {
+  const loadAnalytics = useCallback(async () => {
+    const token = getAdminToken();
+    if (!token) {
+      navigate('/admin/login');
+      return;
+    }
+    try {
+      const analyticsRes = await apiRequest('/api/admin/analytics', { auth: true });
+      setAnalytics(analyticsRes);
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        setAdminToken('');
+        navigate('/admin/login');
+      }
+    }
+  }, [navigate]);
+
+  const loadRegistrations = useCallback(async () => {
     const token = getAdminToken();
     if (!token) {
       navigate('/admin/login');
@@ -75,12 +93,7 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
       if (genderFilter !== 'ALL') params.set('gender', genderFilter);
       if (districtFilter !== 'ALL') params.set('district', districtFilter);
 
-      const [analyticsRes, usersRes] = await Promise.all([
-        apiRequest('/api/admin/analytics', { auth: true }),
-        apiRequest(`/api/admin/registrations?${params.toString()}`, { auth: true }),
-      ]);
-
-      setAnalytics(analyticsRes);
+      const usersRes = await apiRequest(`/api/admin/registrations?${params.toString()}`, { auth: true });
       setUsers(usersRes.data || []);
       setPagination(usersRes.pagination || { total: 0, page: 1, totalPages: 1 });
     } catch (err) {
@@ -95,9 +108,27 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
     }
   }, [navigate, page, search, roleFilter, genderFilter, districtFilter]);
 
+  const loadData = useCallback(() => {
+    loadAnalytics();
+    loadRegistrations();
+  }, [loadAnalytics, loadRegistrations]);
+
+  // Debounce search input (280ms) for instant, low-load searching
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
+
+  useEffect(() => {
+    loadRegistrations();
+  }, [loadRegistrations]);
 
   const handleExportExcel = async () => {
     try {
@@ -421,14 +452,31 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
               <input
                 type="text"
                 className="form-control"
-                style={{ paddingLeft: 34 }}
-                placeholder="Search name, mobile, ID, district..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
+                style={{ paddingLeft: 34, paddingRight: searchInput ? 30 : 10 }}
+                placeholder="Fast search: Name, Mobile, Aadhaar, ID..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
               />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  aria-label="Clear search"
+                  style={{
+                    position: 'absolute',
+                    right: 8,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--muted)',
+                    cursor: 'pointer',
+                    padding: 2,
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
 
             <select

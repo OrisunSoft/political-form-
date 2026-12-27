@@ -30,8 +30,10 @@ export async function initDatabase() {
   const poolConfig = {
     ...cfg,
     waitForConnections: true,
-    connectionLimit: 10,
+    connectionLimit: 50,
     queueLimit: 0,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
     charset: 'utf8mb4',
   };
 
@@ -88,6 +90,19 @@ export async function initDatabase() {
   const [aadhaarCol] = await pool.query("SHOW COLUMNS FROM registrations LIKE 'aadhaar_no'");
   if (aadhaarCol.length === 0) {
     await pool.query('ALTER TABLE registrations ADD COLUMN aadhaar_no VARCHAR(12) NULL AFTER mobile');
+  }
+
+  // Ensure fast B-tree indexes exist for high-speed search
+  const [indexes] = await pool.query('SHOW INDEX FROM registrations');
+  const existingIdx = new Set(indexes.map((i) => i.Key_name));
+  if (!existingIdx.has('idx_aadhaar')) {
+    await pool.query('CREATE INDEX idx_aadhaar ON registrations (aadhaar_no)');
+  }
+  if (!existingIdx.has('idx_name')) {
+    await pool.query('CREATE INDEX idx_name ON registrations (name)');
+  }
+  if (!existingIdx.has('idx_pin')) {
+    await pool.query('CREATE INDEX idx_pin ON registrations (pin)');
   }
 
   return pool;

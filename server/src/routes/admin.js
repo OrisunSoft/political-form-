@@ -30,9 +30,20 @@ function buildFilterWhere(query) {
   const params = [];
 
   if (query.search) {
-    const like = `%${String(query.search).trim()}%`;
-    conditions.push('(name LIKE ? OR mobile LIKE ? OR aadhaar_no LIKE ? OR membership_id LIKE ? OR district LIKE ? OR taluka LIKE ? OR area LIKE ?)');
-    params.push(like, like, like, like, like, like, like);
+    const raw = String(query.search).trim();
+    if (/^SSF-/i.test(raw)) {
+      conditions.push('membership_id LIKE ?');
+      params.push(`${raw}%`);
+    } else if (/^[0-9]{4,12}$/.test(raw)) {
+      // Fast B-tree index prefix lookup for mobile, Aadhaar, or PIN
+      conditions.push('(mobile LIKE ? OR aadhaar_no LIKE ? OR pin LIKE ?)');
+      params.push(`${raw}%`, `${raw}%`, `${raw}%`);
+    } else {
+      const prefix = `${raw}%`;
+      const like = `%${raw}%`;
+      conditions.push('(name LIKE ? OR district LIKE ? OR taluka LIKE ? OR area LIKE ? OR mobile LIKE ? OR aadhaar_no LIKE ?)');
+      params.push(prefix, prefix, prefix, like, like, like);
+    }
   }
   if (query.role && query.role !== 'ALL') {
     conditions.push('role = ?');
