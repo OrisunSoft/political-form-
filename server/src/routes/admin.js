@@ -31,8 +31,8 @@ function buildFilterWhere(query) {
 
   if (query.search) {
     const like = `%${String(query.search).trim()}%`;
-    conditions.push('(name LIKE ? OR mobile LIKE ? OR membership_id LIKE ? OR district LIKE ? OR taluka LIKE ? OR area LIKE ?)');
-    params.push(like, like, like, like, like, like);
+    conditions.push('(name LIKE ? OR mobile LIKE ? OR aadhaar_no LIKE ? OR membership_id LIKE ? OR district LIKE ? OR taluka LIKE ? OR area LIKE ?)');
+    params.push(like, like, like, like, like, like, like);
   }
   if (query.role && query.role !== 'ALL') {
     conditions.push('role = ?');
@@ -161,7 +161,7 @@ router.get('/registrations', requireAdmin, async (req, res) => {
     );
 
     const [rows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
        FROM registrations
        ${whereSql}
        ORDER BY created_at DESC, id DESC
@@ -199,6 +199,7 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
         TIMESTAMPDIFF(YEAR, dob, CURDATE()) AS age,
         gender,
         mobile,
+        aadhaar_no,
         address,
         area,
         taluka,
@@ -221,6 +222,7 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
       'Age': r.age,
       'Gender': r.gender,
       'Mobile Number': r.mobile,
+      'Aadhaar No.': r.aadhaar_no || '',
       'Address': r.address,
       'Ward / Village': r.area,
       'Taluka': r.taluka,
@@ -244,6 +246,7 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
       { wch: 6 },
       { wch: 16 },
       { wch: 14 },
+      { wch: 16 },
       { wch: 32 },
       { wch: 18 },
       { wch: 16 },
@@ -299,6 +302,10 @@ router.patch('/registrations/:id', requireAdmin, async (req, res) => {
     const dob = body.dob !== undefined ? String(body.dob).slice(0, 10) : String(current.dob).slice(0, 10);
     const gender = body.gender !== undefined ? body.gender : current.gender;
     const mobile = body.mobile !== undefined ? String(body.mobile).trim() : current.mobile;
+    const aadhaar_no =
+      body.aadhaar_no !== undefined
+        ? String(body.aadhaar_no || '').replace(/\s+/g, '').trim()
+        : current.aadhaar_no || '';
     const address = body.address !== undefined ? String(body.address).trim() : current.address;
     const area = body.area !== undefined ? String(body.area).trim() : current.area;
     const taluka = body.taluka !== undefined ? String(body.taluka).trim() : current.taluka;
@@ -318,6 +325,9 @@ router.patch('/registrations/:id', requireAdmin, async (req, res) => {
     }
     if (!/^[6-9][0-9]{9}$/.test(mobile)) {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
+    }
+    if (aadhaar_no && !/^[0-9]{12}$/.test(aadhaar_no)) {
+      return res.status(400).json({ error: 'Aadhaar number must be exactly 12 digits.' });
     }
     if (!address || address.length > 300) {
       return res.status(400).json({ error: 'Please enter a valid address (max 300 characters).' });
@@ -339,13 +349,13 @@ router.patch('/registrations/:id', requireAdmin, async (req, res) => {
 
     await pool.query(
       `UPDATE registrations
-       SET name = ?, dob = ?, gender = ?, mobile = ?, address = ?, area = ?, taluka = ?, district = ?, state = ?, pin = ?, role = ?
+       SET name = ?, dob = ?, gender = ?, mobile = ?, aadhaar_no = ?, address = ?, area = ?, taluka = ?, district = ?, state = ?, pin = ?, role = ?
        WHERE id = ?`,
-      [name, dob, gender, mobile, address, area, taluka, district, state || 'Maharashtra', pin, role, id]
+      [name, dob, gender, mobile, aadhaar_no || null, address, area, taluka, district, state || 'Maharashtra', pin, role, id]
     );
 
     const [updatedRows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
        FROM registrations WHERE id = ? LIMIT 1`,
       [id]
     );

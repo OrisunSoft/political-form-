@@ -11,6 +11,7 @@ const initialForm = {
   dob: '',
   gender: '',
   mobile: '',
+  aadhaar_no: '',
   address: '',
   area: '',
   taluka: '',
@@ -287,7 +288,7 @@ export default function RegisterPage({ onOpenShareQr }) {
               </select>
             </div>
 
-            <div className="form-group full">
+            <div className="form-group">
               <label htmlFor="mobile">{isMr ? 'मोबाईल क्रमांक *' : 'Mobile Number *'}</label>
               <input
                 id="mobile"
@@ -301,6 +302,29 @@ export default function RegisterPage({ onOpenShareQr }) {
                 onChange={handleChange}
                 placeholder={isMr ? '१० अंकी मोबाईल क्रमांक' : '10-digit mobile number'}
                 required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="aadhaar_no">
+                {isMr ? 'आधार क्रमांक (ऐच्छिक)' : 'Aadhaar Number (Optional)'}
+              </label>
+              <input
+                id="aadhaar_no"
+                name="aadhaar_no"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{12}"
+                maxLength={12}
+                className="form-control"
+                value={form.aadhaar_no}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    aadhaar_no: e.target.value.replace(/\D/g, '').slice(0, 12),
+                  }))
+                }
+                placeholder={isMr ? '१२ अंकी आधार क्रमांक' : '12-digit Aadhaar number'}
               />
             </div>
           </div>

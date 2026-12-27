@@ -180,6 +180,7 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
           dob: editingMember.dob,
           gender: editingMember.gender,
           mobile: editingMember.mobile,
+          aadhaar_no: editingMember.aadhaar_no || '',
           address: editingMember.address,
           area: editingMember.area,
           taluka: editingMember.taluka,
@@ -499,6 +500,7 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
                 <th>Membership ID</th>
                 <th>Name</th>
                 <th>Mobile</th>
+                <th>Aadhaar No.</th>
                 <th>Gender</th>
                 <th>Role</th>
                 <th>Location</th>
@@ -509,14 +511,14 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: 24 }}>
+                  <td colSpan={10} style={{ textAlign: 'center', padding: 24 }}>
                     Loading registered members...
                   </td>
                 </tr>
               )}
               {!loading && users.length === 0 && (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: 24, color: 'var(--muted)' }}>
+                  <td colSpan={10} style={{ textAlign: 'center', padding: 24, color: 'var(--muted)' }}>
                     No registrations match the current filters.
                   </td>
                 </tr>
@@ -537,6 +539,9 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
                       </div>
                     </td>
                     <td>{u.mobile}</td>
+                    <td style={{ whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: '0.82rem' }}>
+                      {u.aadhaar_no || '-'}
+                    </td>
                     <td>{u.gender}</td>
                     <td>
                       <select
@@ -716,6 +721,24 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
                   value={editingMember.mobile}
                   onChange={(e) => setEditingMember({ ...editingMember, mobile: e.target.value })}
                   required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Aadhaar Number (Optional)</label>
+                <input
+                  className="form-control"
+                  pattern="[0-9]{12}"
+                  maxLength={12}
+                  inputMode="numeric"
+                  value={editingMember.aadhaar_no || ''}
+                  onChange={(e) =>
+                    setEditingMember({
+                      ...editingMember,
+                      aadhaar_no: e.target.value.replace(/\D/g, '').slice(0, 12),
+                    })
+                  }
+                  placeholder="12-digit Aadhaar"
                 />
               </div>
 

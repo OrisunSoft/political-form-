@@ -66,6 +66,7 @@ export async function initDatabase() {
       dob DATE NOT NULL,
       gender ENUM('Female', 'Male', 'Other', 'Prefer not to say') NOT NULL,
       mobile VARCHAR(10) NOT NULL UNIQUE,
+      aadhaar_no VARCHAR(12) NULL,
       address VARCHAR(300) NOT NULL,
       area VARCHAR(120) NOT NULL,
       taluka VARCHAR(120) NOT NULL,
@@ -82,6 +83,12 @@ export async function initDatabase() {
       INDEX idx_created_at (created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  // Safe migration for existing tables without aadhaar_no
+  const [aadhaarCol] = await pool.query("SHOW COLUMNS FROM registrations LIKE 'aadhaar_no'");
+  if (aadhaarCol.length === 0) {
+    await pool.query('ALTER TABLE registrations ADD COLUMN aadhaar_no VARCHAR(12) NULL AFTER mobile');
+  }
 
   return pool;
 }

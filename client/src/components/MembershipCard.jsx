@@ -144,6 +144,12 @@ export default function MembershipCard({ member, showActions = true }) {
               <div>
                 <span className="dc-lbl">{isMr ? 'मोबाईल:' : 'Mobile:'}</span> {member.mobile}
               </div>
+              {(member.aadhaar_last4 || member.aadhaar_no) && (
+                <div>
+                  <span className="dc-lbl">{isMr ? 'आधार:' : 'Aadhaar:'}</span>{' '}
+                  {`XXXX-XXXX-${member.aadhaar_last4 || String(member.aadhaar_no).slice(-4)}`}
+                </div>
+              )}
               <div>
                 <span className="dc-lbl">{isMr ? 'राज्य:' : 'State:'}</span>{' '}
                 {member.state || (isMr ? 'महाराष्ट्र' : 'Maharashtra')}

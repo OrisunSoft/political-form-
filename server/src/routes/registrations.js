@@ -24,6 +24,15 @@ function generateMembershipId() {
   return `SSF-${year}-${randomDigits}`;
 }
 
+function toPublicMember(row) {
+  if (!row) return null;
+  const { aadhaar_no, ...rest } = row;
+  return {
+    ...rest,
+    aadhaar_last4: aadhaar_no ? String(aadhaar_no).slice(-4) : null,
+  };
+}
+
 // POST /api/registrations - Register a new member
 router.post('/', async (req, res) => {
   try {
@@ -32,6 +41,7 @@ router.post('/', async (req, res) => {
       dob,
       gender,
       mobile,
+      aadhaar_no,
       address,
       area,
       taluka,
@@ -45,6 +55,7 @@ router.post('/', async (req, res) => {
 
     const cleanName = String(name || '').trim();
     const cleanMobile = String(mobile || '').trim();
+    const cleanAadhaar = String(aadhaar_no || '').replace(/\s+/g, '').trim();
     const cleanAddress = String(address || '').trim();
     const cleanArea = String(area || '').trim();
     const cleanTaluka = String(taluka || '').trim();
@@ -64,6 +75,9 @@ router.post('/', async (req, res) => {
     }
     if (!/^[6-9][0-9]{9}$/.test(cleanMobile)) {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
+    }
+    if (cleanAadhaar && !/^[0-9]{12}$/.test(cleanAadhaar)) {
+      return res.status(400).json({ error: 'Aadhaar number must be exactly 12 digits.' });
     }
     if (!cleanAddress || cleanAddress.length > 300) {
       return res.status(400).json({ error: 'Please enter a valid address (max 300 characters).' });
@@ -97,7 +111,6 @@ router.post('/', async (req, res) => {
     }
 
     let membershipId = generateMembershipId();
-    // Ensure uniqueness
     for (let i = 0; i < 5; i++) {
       const [dup] = await pool.query(
         'SELECT id FROM registrations WHERE membership_id = ? LIMIT 1',
@@ -109,14 +122,15 @@ router.post('/', async (req, res) => {
 
     const [result] = await pool.query(
       `INSERT INTO registrations
-        (membership_id, name, dob, gender, mobile, address, area, taluka, district, state, pin, role, photo, consent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, consent)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         membershipId,
         cleanName,
         dob,
         gender,
         cleanMobile,
+        cleanAadhaar || null,
         cleanAddress,
         cleanArea,
         cleanTaluka,
@@ -130,14 +144,14 @@ router.post('/', async (req, res) => {
     );
 
     const [rows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
        FROM registrations WHERE id = ?`,
       [result.insertId]
     );
 
     return res.status(201).json({
       message: 'Registration successful.',
-      member: rows[0],
+      member: toPublicMember(rows[0]),
     });
   } catch (err) {
     console.error('Error creating registration:', err);
@@ -155,7 +169,7 @@ router.get('/lookup', async (req, res) => {
 
     const pool = getPool();
     const [rows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
        FROM registrations
        WHERE membership_id = ? OR mobile = ?
        LIMIT 1`,
@@ -166,7 +180,7 @@ router.get('/lookup', async (req, res) => {
       return res.status(404).json({ error: 'No membership card found for that ID or mobile number.' });
     }
 
-    return res.json({ member: rows[0] });
+    return res.json({ member: toPublicMember(rows[0]) });
   } catch (err) {
     console.error('Lookup error:', err);
     return res.status(500).json({ error: 'Failed to look up membership card.' });
@@ -179,7 +193,7 @@ router.get('/card/:membershipId', async (req, res) => {
     const membershipId = String(req.params.membershipId || '').trim();
     const pool = getPool();
     const [rows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
        FROM registrations
        WHERE membership_id = ?
        LIMIT 1`,
@@ -190,7 +204,7 @@ router.get('/card/:membershipId', async (req, res) => {
       return res.status(404).json({ error: 'Membership card not found.' });
     }
 
-    return res.json({ member: rows[0] });
+    return res.json({ member: toPublicMember(rows[0]) });
   } catch (err) {
     console.error('Card fetch error:', err);
     return res.status(500).json({ error: 'Failed to load membership card.' });

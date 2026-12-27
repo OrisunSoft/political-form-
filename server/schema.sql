@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS registrations (
   dob DATE NOT NULL,
   gender ENUM('Female', 'Male', 'Other', 'Prefer not to say') NOT NULL,
   mobile VARCHAR(10) NOT NULL UNIQUE,
+  aadhaar_no VARCHAR(12) NULL,
   address VARCHAR(300) NOT NULL,
   area VARCHAR(120) NOT NULL,
   taluka VARCHAR(120) NOT NULL,
