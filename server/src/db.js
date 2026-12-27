@@ -3,21 +3,32 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const DB_HOST = process.env.DB_HOST || 'localhost';
-const DB_PORT = Number(process.env.DB_PORT || 3306);
-const DB_USER = process.env.DB_USER || 'root';
-const DB_PASSWORD = process.env.DB_PASSWORD ?? '';
-const DB_NAME = process.env.DB_NAME || 'swaraj_saarthi';
+function getDbConfig() {
+  if (process.env.DATABASE_URL) {
+    const parsed = new URL(process.env.DATABASE_URL);
+    return {
+      host: parsed.hostname || '127.0.0.1',
+      port: Number(parsed.port || 3306),
+      user: decodeURIComponent(parsed.username || 'root'),
+      password: decodeURIComponent(parsed.password || ''),
+      database: parsed.pathname.replace(/^\//, '') || 'swaraj_saarthi',
+    };
+  }
+  return {
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD ?? '',
+    database: process.env.DB_NAME || 'swaraj_saarthi',
+  };
+}
 
 let pool;
 
 export async function initDatabase() {
+  const cfg = getDbConfig();
   const poolConfig = {
-    host: DB_HOST,
-    port: DB_PORT,
-    user: DB_USER,
-    password: DB_PASSWORD,
-    database: DB_NAME,
+    ...cfg,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
@@ -33,13 +44,13 @@ export async function initDatabase() {
     // On managed/shared hosts (like Hostinger), the DB already exists and CREATE DATABASE may be restricted.
     if (err.code === 'ER_BAD_DB_ERROR') {
       const bootstrapConn = await mysql.createConnection({
-        host: DB_HOST,
-        port: DB_PORT,
-        user: DB_USER,
-        password: DB_PASSWORD,
+        host: cfg.host,
+        port: cfg.port,
+        user: cfg.user,
+        password: cfg.password,
       });
       await bootstrapConn.query(
-        `CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+        `CREATE DATABASE IF NOT EXISTS \`${cfg.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
       );
       await bootstrapConn.end();
     } else {
