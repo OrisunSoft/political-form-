@@ -30,6 +30,13 @@ export async function apiRequest(path, options = {}) {
     headers,
   });
 
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'Backend API is not connected on this domain. Deploy the Node.js server or set VITE_API_URL.'
+    );
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || 'Request failed');
