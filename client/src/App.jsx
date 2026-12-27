@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext.jsx';
 import Navbar from './components/Navbar.jsx';
+import Footer from './components/Footer.jsx';
 import ShareQrModal from './components/ShareQrModal.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import CardPage from './pages/CardPage.jsx';
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/admin" element={<AdminDashboardPage onOpenShareQr={() => setShareModalOpen(true)} />} />
       </Routes>
       <ShareQrModal isOpen={shareModalOpen} onClose={() => setShareModalOpen(false)} />
+      <Footer />
     </LanguageProvider>
   );
 }
