@@ -25,12 +25,11 @@ import {
   Search,
   Trash2,
   CreditCard,
-  LogOut,
   RefreshCw,
   Pencil,
   X,
 } from 'lucide-react';
-import { apiRequest, downloadAdminExcel, getAdminToken, setAdminToken } from '../api.js';
+import { apiRequest, downloadAdminExcel } from '../api.js';
 import MembershipCard from '../components/MembershipCard.jsx';
 
 const CHART_COLORS = ['#1f2a5c', '#e8871e', '#16794c', '#d95d16', '#4f62b5', '#f5a64b'];
@@ -57,29 +56,15 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
   const [editingMember, setEditingMember] = useState(null);
 
   const loadAnalytics = useCallback(async () => {
-    const token = getAdminToken();
-    if (!token) {
-      navigate('/admin/login');
-      return;
-    }
     try {
-      const analyticsRes = await apiRequest('/api/admin/analytics', { auth: true });
+      const analyticsRes = await apiRequest('/api/admin/analytics');
       setAnalytics(analyticsRes);
     } catch (err) {
-      if (err.status === 401 || err.status === 403) {
-        setAdminToken('');
-        navigate('/admin/login');
-      }
+      setError(err.message || 'Failed to load analytics.');
     }
-  }, [navigate]);
+  }, []);
 
   const loadRegistrations = useCallback(async () => {
-    const token = getAdminToken();
-    if (!token) {
-      navigate('/admin/login');
-      return;
-    }
-
     try {
       setLoading(true);
       setError('');
@@ -93,20 +78,15 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
       if (genderFilter !== 'ALL') params.set('gender', genderFilter);
       if (districtFilter !== 'ALL') params.set('district', districtFilter);
 
-      const usersRes = await apiRequest(`/api/admin/registrations?${params.toString()}`, { auth: true });
+      const usersRes = await apiRequest(`/api/admin/registrations?${params.toString()}`);
       setUsers(usersRes.data || []);
       setPagination(usersRes.pagination || { total: 0, page: 1, totalPages: 1 });
     } catch (err) {
-      if (err.status === 401 || err.status === 403) {
-        setAdminToken('');
-        navigate('/admin/login');
-        return;
-      }
       setError(err.message || 'Failed to load dashboard data.');
     } finally {
       setLoading(false);
     }
-  }, [navigate, page, search, roleFilter, genderFilter, districtFilter]);
+  }, [page, search, roleFilter, genderFilter, districtFilter]);
 
   const loadData = useCallback(() => {
     loadAnalytics();
@@ -230,11 +210,6 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
     }
   };
 
-  const handleLogout = () => {
-    setAdminToken('');
-    navigate('/admin/login');
-  };
-
   const totals = analytics?.totals || {
     totalRegistrations: 0,
     todayRegistrations: 0,
@@ -284,11 +259,6 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
           <button type="button" className="btn btn-outline" onClick={loadData}>
             <RefreshCw size={16} />
             <span>Refresh</span>
-          </button>
-
-          <button type="button" className="btn btn-danger" onClick={handleLogout}>
-            <LogOut size={16} />
-            <span>Logout</span>
           </button>
         </div>
       </div>
