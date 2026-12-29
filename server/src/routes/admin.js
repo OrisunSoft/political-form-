@@ -6,23 +6,9 @@ import { requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// POST /api/admin/login
-router.post('/login', (req, res) => {
-  const { username, password } = req.body || {};
-  const expectedUser = process.env.ADMIN_USERNAME || 'admin';
-  const expectedPass = process.env.ADMIN_PASSWORD || 'admin123';
-
-  if (username !== expectedUser || password !== expectedPass) {
-    return res.status(401).json({ error: 'Invalid admin username or password.' });
-  }
-
-  const token = jwt.sign(
-    { username, role: 'admin' },
-    process.env.JWT_SECRET || 'swaraj-saarthi-super-secret-jwt-key-2026',
-    { expiresIn: '12h' }
-  );
-
-  return res.json({ token, username });
+// POST /api/admin/login - Disabled
+router.post('/login', (_req, res) => {
+  return res.status(403).json({ error: 'Admin login is currently disabled.' });
 });
 
 function buildFilterWhere(query) {
