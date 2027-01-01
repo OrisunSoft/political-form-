@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS registrations (
   name VARCHAR(100) NOT NULL,
   dob DATE NOT NULL,
   gender ENUM('Female', 'Male', 'Other', 'Prefer not to say') NOT NULL,
+  blood_group VARCHAR(10) NULL DEFAULT NULL,
   mobile VARCHAR(10) NOT NULL UNIQUE,
   aadhaar_no VARCHAR(12) NULL,
   address VARCHAR(300) NOT NULL,
@@ -15,7 +16,9 @@ CREATE TABLE IF NOT EXISTS registrations (
   district VARCHAR(120) NOT NULL,
   state VARCHAR(80) NOT NULL DEFAULT 'Maharashtra',
   pin VARCHAR(6) NOT NULL,
-  role ENUM('Member', 'Volunteer', 'Booth worker', 'Supporter') NOT NULL DEFAULT 'Member',
+  role VARCHAR(60) NULL DEFAULT NULL, -- post code from shared/posts.js, assigned by an admin
+  role_district VARCHAR(120) NULL DEFAULT NULL,
+  role_area VARCHAR(120) NULL DEFAULT NULL,
   photo LONGTEXT NOT NULL,
   consent BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

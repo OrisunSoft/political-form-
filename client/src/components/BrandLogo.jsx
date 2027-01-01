@@ -12,8 +12,6 @@ export default function BrandLogo({ size = 54, className = '' }) {
         borderRadius: '50%',
         objectFit: 'cover',
         background: '#ffffff',
-        border: '2.5px solid #ffffff',
-        boxShadow: '0 4px 14px rgba(225, 59, 23, 0.28), 0 0 0 1.5px rgba(249, 115, 22, 0.3)',
         flexShrink: 0,
         display: 'block',
       }}

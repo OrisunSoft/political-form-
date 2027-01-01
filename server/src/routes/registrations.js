@@ -1,11 +1,11 @@
 import express from 'express';
 import crypto from 'crypto';
 import { getPool } from '../db.js';
+import { BLOOD_GROUPS } from '../../../shared/bloodGroups.js';
 
 const router = express.Router();
 
 const ALLOWED_GENDERS = new Set(['Female', 'Male', 'Other', 'Prefer not to say']);
-const ALLOWED_ROLES = new Set(['Member', 'Volunteer', 'Booth worker', 'Supporter']);
 
 function isAdult(dobStr) {
   const dob = new Date(dobStr);
@@ -42,6 +42,7 @@ router.post('/', async (req, res) => {
       name,
       dob,
       gender,
+      blood_group,
       mobile,
       aadhaar_no,
       address,
@@ -50,7 +51,6 @@ router.post('/', async (req, res) => {
       district,
       state,
       pin,
-      role,
       photo,
       consent,
     } = req.body || {};
@@ -64,7 +64,6 @@ router.post('/', async (req, res) => {
     const cleanDistrict = String(district || '').trim();
     const cleanState = String(state || 'Maharashtra').trim() || 'Maharashtra';
     const cleanPin = String(pin || '').trim();
-    const cleanRole = ALLOWED_ROLES.has(role) ? role : 'Member';
 
     if (!cleanName || cleanName.length > 100) {
       return res.status(400).json({ error: 'Please enter a valid full name (max 100 characters).' });
@@ -74,6 +73,9 @@ router.post('/', async (req, res) => {
     }
     if (!ALLOWED_GENDERS.has(gender)) {
       return res.status(400).json({ error: 'Please select a valid gender.' });
+    }
+    if (!BLOOD_GROUPS.includes(blood_group)) {
+      return res.status(400).json({ error: 'Please select a valid blood group.' });
     }
     if (!/^[6-9][0-9]{9}$/.test(cleanMobile)) {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
@@ -109,13 +111,14 @@ router.post('/', async (req, res) => {
       try {
         const [result] = await pool.query(
           `INSERT INTO registrations
-            (membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, consent)
+            (membership_id, name, dob, gender, blood_group, mobile, aadhaar_no, address, area, taluka, district, state, pin, photo, consent)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             membershipId,
             cleanName,
             dob,
             gender,
+            blood_group,
             cleanMobile,
             cleanAadhaar,
             cleanAddress,
@@ -124,7 +127,6 @@ router.post('/', async (req, res) => {
             cleanDistrict,
             cleanState,
             cleanPin,
-            cleanRole,
             photo,
             Boolean(consent),
           ]
@@ -158,6 +160,7 @@ router.post('/', async (req, res) => {
         name: cleanName,
         dob,
         gender,
+        blood_group,
         mobile: cleanMobile,
         aadhaar_last4: cleanAadhaar.slice(-4),
         address: cleanAddress,
@@ -166,7 +169,7 @@ router.post('/', async (req, res) => {
         district: cleanDistrict,
         state: cleanState,
         pin: cleanPin,
-        role: cleanRole,
+        role: null,
         photo,
         created_at: new Date().toISOString(),
       },
@@ -187,7 +190,7 @@ router.get('/lookup', async (req, res) => {
 
     const pool = getPool();
     const [rows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, blood_group, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, role_district, role_area, photo, created_at
        FROM registrations
        WHERE membership_id = ? OR mobile = ?
        LIMIT 1`,
@@ -211,7 +214,7 @@ router.get('/card/:membershipId', async (req, res) => {
     const membershipId = String(req.params.membershipId || '').trim();
     const pool = getPool();
     const [rows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, blood_group, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, role_district, role_area, photo, created_at
        FROM registrations
        WHERE membership_id = ?
        LIMIT 1`,

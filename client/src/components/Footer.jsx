@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Wheel } from './Masthead.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function Footer() {
@@ -42,7 +44,21 @@ export default function Footer() {
 
   return (
     <footer className="site-footer no-print">
-      <div className="site-footer-inner">
+      <Wheel />
+      <div className="page-width footer-main">
+        <div>
+          <strong>{isMr ? 'स्वराज्य सारथी फाउंडेशन' : 'Swarajya Sarthi Foundation'}</strong>
+          <p>{isMr ? 'पुणे, महाराष्ट्र' : 'Pune, Maharashtra'}</p>
+          <p>Reg. No. Maha/2254/2026</p>
+        </div>
+        <nav aria-label={isMr ? 'तळटीप मेनू' : 'Footer menu'}>
+          <Link to="/">{isMr ? 'मुख्यपृष्ठ' : 'Home'}</Link>
+          <Link to="/register">{isMr ? 'नोंदणी करा' : 'Register'}</Link>
+          <Link to="/find-card">{isMr ? 'कार्ड शोधा' : 'Find card'}</Link>
+          <Link to="/admin/login">{isMr ? 'ॲडमिन लॉगिन' : 'Admin login'}</Link>
+        </nav>
+      </div>
+      <div className="page-width site-footer-inner">
         <span className="footer-org">
           © {new Date().getFullYear()}{' '}
           {isMr ? 'स्वराज्य सारथी फाउंडेशन' : 'Swarajya Sarthi Foundation'}

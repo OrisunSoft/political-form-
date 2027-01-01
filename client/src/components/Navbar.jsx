@@ -1,109 +1,110 @@
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 import BrandLogo from './BrandLogo.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
-const IconRegister = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M19 8v6M16 11h6" />
-  </svg>
-);
-
-const IconCard = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="2" y="5" width="20" height="14" rx="3" />
-    <circle cx="8" cy="12" r="2.2" />
-    <path d="M13 10h5M13 14h4" />
-  </svg>
-);
-
-const IconShareForm = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="18" cy="5" r="3" />
-    <circle cx="6" cy="12" r="3" />
-    <circle cx="18" cy="19" r="3" />
-    <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
-  </svg>
-);
-
 export default function Navbar({ onOpenShareQr }) {
-  const location = useLocation();
+  const { pathname } = useLocation();
   const { lang, setLang, isMr } = useLanguage();
-  const isHome = location.pathname === '/';
-  const isFind = location.pathname === '/find-card';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef(null);
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const close = () => setMenuOpen(false);
+    const startY = window.scrollY;
+    const onKey = (e) => e.key === 'Escape' && close();
+    const onPointerDown = (e) => !headerRef.current?.contains(e.target) && close();
+    const onScroll = () => Math.abs(window.scrollY - startY) > 40 && close();
+    const onResize = () => window.innerWidth > 1080 && close();
+
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [menuOpen]);
 
   return (
-    <>
-      <header className="topbar no-print">
-        <div className="topbar-pill">
-          <Link to="/" className="brand">
-            <BrandLogo size={54} className="nav-brand-logo" />
-            <div>
-              <h1 className="brand-title">
-                {isMr ? 'स्वराज्य सारथी फाउंडेशन' : 'Swarajya Sarthi Foundation'}
-              </h1>
-              <div className="brand-sub">
-                {isMr
-                  ? 'सेवा • समर्पण • परिवर्तन | Reg. No. Maha/2254/2026'
-                  : 'Service • Dedication • Transformation | Reg. No. Maha/2254/2026'}
-              </div>
-            </div>
-          </Link>
+    <header
+      ref={headerRef}
+      className="topbar no-print"
+      onClick={(e) => e.target.closest('a, .lang-btn') && setMenuOpen(false)}
+    >
+      <div className="page-width topbar-inner">
+        <Link to="/" className="brand">
+          <BrandLogo size={42} className="nav-brand-logo" />
+          <span>
+            <span className="brand-title">
+              {isMr ? 'स्वराज्य सारथी फाउंडेशन' : 'Swarajya Sarthi Foundation'}
+            </span>
+            <span className="brand-sub">
+              {isMr ? 'सेवा, समर्पण, परिवर्तन' : 'Service, Dedication, Transformation'}
+            </span>
+          </span>
+        </Link>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {/* Marathi / English Language Toggle */}
-            <div className="lang-toggle" role="group" aria-label="Language switcher">
-              <button
-                type="button"
-                className={`lang-btn ${lang === 'mr' ? 'active' : ''}`}
-                onClick={() => setLang('mr')}
-              >
-                मराठी
-              </button>
-              <button
-                type="button"
-                className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
-                onClick={() => setLang('en')}
-              >
-                EN
-              </button>
-            </div>
+        <div id="site-menu" className={`site-menu ${menuOpen ? 'open' : ''}`}>
+          <nav className="site-nav" aria-label={isMr ? 'मुख्य मेनू' : 'Main menu'}>
+            <NavLink to="/" end>{isMr ? 'मुख्यपृष्ठ' : 'Home'}</NavLink>
+            <NavLink to="/find-card">{isMr ? 'कार्ड शोधा' : 'Find card'}</NavLink>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenShareQr();
+              }}
+            >
+              {isMr ? 'अर्ज शेअर करा' : 'Share form'}
+            </button>
+            <NavLink to="/admin/login">{isMr ? 'ॲडमिन लॉगिन' : 'Admin login'}</NavLink>
+          </nav>
 
-            {/* Desktop Navigation */}
-            <nav className="nav-desktop">
-              <Link to="/" className={`nav-pill-item ${isHome ? 'active' : ''}`}>
-                <IconRegister />
-                <span>{isMr ? 'नोंदणी' : 'Register'}</span>
-              </Link>
-              <Link to="/find-card" className={`nav-pill-item ${isFind ? 'active' : ''}`}>
-                <IconCard />
-                <span>{isMr ? 'कार्ड शोधा' : 'Find Card'}</span>
-              </Link>
-              <button type="button" className="nav-pill-item qr-highlight" onClick={onOpenShareQr}>
-                <IconShareForm />
-                <span>{isMr ? 'शेअर करा' : 'Share Form'}</span>
-              </button>
-            </nav>
+          <div className="lang-toggle" role="group" aria-label={isMr ? 'भाषा निवडा' : 'Choose language'}>
+            <button
+              type="button"
+              className={`lang-btn ${lang === 'mr' ? 'active' : ''}`}
+              aria-pressed={lang === 'mr'}
+              onClick={() => setLang('mr')}
+            >
+              मराठी
+            </button>
+            <button
+              type="button"
+              className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
+              aria-pressed={lang === 'en'}
+              onClick={() => setLang('en')}
+            >
+              English
+            </button>
           </div>
         </div>
-      </header>
 
-      {/* Mobile Compact Bottom Shortcut Bar */}
-      <nav className="mobile-dock no-print" aria-label="Quick shortcuts">
-        <Link to="/" className={`mobile-dock-item ${isHome ? 'active' : ''}`} title="Register">
-          <IconRegister />
-          <span>{isMr ? 'नोंदणी' : 'Register'}</span>
+        <Link to="/register" className="btn btn-saffron header-register">
+          {isMr ? 'नोंदणी करा' : 'Register'}
         </Link>
-        <Link to="/find-card" className={`mobile-dock-item ${isFind ? 'active' : ''}`} title="Find Card">
-          <IconCard />
-          <span>{isMr ? 'कार्ड' : 'Card'}</span>
-        </Link>
-        <button type="button" className="mobile-dock-item qr" onClick={onOpenShareQr} title="Share Form">
-          <IconShareForm />
-          <span>{isMr ? 'शेअर' : 'Share'}</span>
+
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="site-menu"
+          aria-label={isMr ? 'मेनू' : 'Menu'}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <span key={menuOpen ? 'close' : 'menu'} className="menu-icon">
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          </span>
         </button>
-      </nav>
-    </>
+      </div>
+    </header>
   );
 }

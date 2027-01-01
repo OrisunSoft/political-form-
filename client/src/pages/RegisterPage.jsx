@@ -1,16 +1,21 @@
 import { useState } from 'react';
 import { apiRequest } from '../api.js';
 import MembershipCard from '../components/MembershipCard.jsx';
-import BrandLogo from '../components/BrandLogo.jsx';
+import Masthead from '../components/Masthead.jsx';
 import PhotoCropModal from '../components/PhotoCropModal.jsx';
 import { DISTRICT_NAMES, MAHARASHTRA_DISTRICTS } from '../data/maharashtraLocations.js';
+import { PLACEHOLDER_PHOTO } from '../data/placeholderPhoto.js';
+import { GENDER_LABELS } from '../data/roles.js';
+import Select from '../components/Select.jsx';
+import { BLOOD_GROUPS, bloodGroupName } from '../../../shared/bloodGroups.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import { CheckCircle2, RotateCcw, QrCode, UploadCloud } from 'lucide-react';
+import { RotateCcw, UploadCloud } from 'lucide-react';
 
 const initialForm = {
   name: '',
   dob: '',
   gender: '',
+  blood_group: '',
   mobile: '',
   aadhaar_no: '',
   address: '',
@@ -18,11 +23,10 @@ const initialForm = {
   taluka: '',
   district: '',
   pin: '',
-  role: 'Member',
   consent: false,
 };
 
-export default function RegisterPage({ onOpenShareQr }) {
+export default function RegisterPage() {
   const { isMr } = useLanguage();
   const [form, setForm] = useState(initialForm);
   const [customDistrict, setCustomDistrict] = useState('');
@@ -155,94 +159,62 @@ export default function RegisterPage({ onOpenShareQr }) {
 
   if (registeredMember) {
     return (
-      <div className="container">
-        <div className="form-shell">
-          <div className="card-box" style={{ textAlign: 'center', marginBottom: 18 }}>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                background: '#f0fdf4',
-                color: 'var(--success)',
-                padding: '4px 12px',
-                borderRadius: 999,
-                fontWeight: 700,
-                fontSize: '0.84rem',
-                marginBottom: 8,
-              }}
-            >
-              <CheckCircle2 size={16} />
-              <span>{isMr ? 'नोंदणी यशस्वी!' : 'Registration Complete!'}</span>
-            </div>
-            <h2 style={{ margin: '0 0 4px', color: 'var(--brand-dark)', fontSize: '1.15rem' }}>
-              {isMr ? 'तुमचे डिजिटल ओळखपत्र तयार आहे' : 'Your Digital Membership Card is Ready'}
-            </h2>
-            <p style={{ margin: '0 0 16px', color: 'var(--muted)', fontSize: '0.85rem' }}>
-              {isMr ? 'सदस्य क्रमांक:' : 'Membership ID:'}{' '}
-              <strong>{registeredMember.membership_id}</strong>.{' '}
-              {isMr
-                ? 'ब्राउझरमध्ये कार्ड उघडण्यासाठी QR कोड स्कॅन करा.'
-                : 'Scan the QR code on the card anytime to open this verified card in any browser.'}
-            </p>
+      <main className="enter">
+        <Masthead
+          title={isMr ? 'तुमचे ओळखपत्र तयार आहे' : 'Your ID card is ready'}
+          text={
+            isMr
+              ? `नोंदणी यशस्वी झाली. तुमचा सदस्य क्रमांक ${registeredMember.membership_id} आहे.`
+              : `Registration complete. Your membership ID is ${registeredMember.membership_id}.`
+          }
+        />
+        <div className="page-width card-stage">
+          <MembershipCard member={registeredMember} />
 
-            <MembershipCard member={registeredMember} />
-
-            <div style={{ marginTop: 18 }}>
-              <button type="button" className="btn btn-outline" onClick={handleResetNew}>
-                <RotateCcw size={15} />
-                <span>{isMr ? 'नवीन नोंदणी करा' : 'Register Another Member'}</span>
-              </button>
-            </div>
-          </div>
+          <p className="role-note">
+            {isMr
+              ? 'तुमची भूमिका फाउंडेशनकडून निश्चित केली जाईल. त्यानंतर "कार्ड शोधा" मधून कार्ड पुन्हा डाउनलोड केल्यास त्यावर भूमिका दिसेल.'
+              : 'The foundation will assign your role. Once it does, download your card again from "Find card" to see the role on it.'}
+          </p>
+          <button type="button" className="text-btn" onClick={handleResetNew}>
+            <RotateCcw size={17} aria-hidden="true" />
+            <span>{isMr ? 'आणखी एक नोंदणी करा' : 'Register another member'}</span>
+          </button>
         </div>
-      </div>
+      </main>
     );
   }
 
-  return (
-    <div className="container">
-      <div className="form-shell">
-        <div
-          className="card-box"
-          style={{
-            marginBottom: 12,
-            padding: '12px 16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap',
-            background: '#fff5f2',
-            borderColor: '#fecaca',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <BrandLogo size={54} />
-            <div>
-              <strong style={{ color: 'var(--brand-dark)', display: 'block', fontSize: '0.96rem' }}>
-                {isMr ? 'सदस्य नोंदणी अर्ज' : 'Member Registration Form'}
-              </strong>
-              <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-                {isMr
-                  ? 'नोंदणी पूर्ण करून तुमचे डिजिटल ओळखपत्र व QR कोड त्वरित मिळवा.'
-                  : 'Submit to get your instant Digital ID Card with QR verification.'}
-              </span>
-            </div>
-          </div>
-          <button type="button" className="btn btn-outline" onClick={onOpenShareQr}>
-            <QrCode size={15} />
-            <span>{isMr ? 'फॉर्म शेअर करा' : 'Share Form'}</span>
-          </button>
-        </div>
+  // Mirrors the form on the sample card while it is being filled in
+  const draftMember = {
+    membership_id: 'SSF-XXXX-XXXXXX',
+    name: form.name.trim() || (isMr ? 'तुमचे नाव' : 'Your Name'),
+    dob: form.dob || 'DD-MM-YYYY',
+    gender: form.gender || '-',
+    blood_group: form.blood_group || '-',
+    mobile: form.mobile || 'XXXXXXXXXX',
+    aadhaar_last4: form.aadhaar_no.length === 12 ? form.aadhaar_no.slice(-4) : 'XXXX',
+    district: (form.district === 'OTHER' ? customDistrict : form.district) || '-',
+    taluka: (form.taluka === 'OTHER' ? customTaluka : form.taluka) || '-',
+    area: form.area || '-',
+    pin: form.pin || 'XXXXXX',
+    photo: photo || PLACEHOLDER_PHOTO,
+  };
 
-        <form className="card-box" onSubmit={handleSubmit}>
+  return (
+    <main>
+      <Masthead
+        title={isMr ? 'सदस्य नोंदणी' : 'Member registration'}
+        text={isMr ? 'खालील सर्व माहिती आवश्यक आहे.' : 'All of the details below are required.'}
+      />
+      <div className="page-width register-layout">
+        <form className="reg-form" onSubmit={handleSubmit}>
           <h2 className="section-heading">
             {isMr ? 'वैयक्तिक माहिती' : 'Personal Details'}
           </h2>
           <div className="form-grid">
             <div className="form-group full">
-              <label htmlFor="name">{isMr ? 'पूर्ण नाव *' : 'Full Name *'}</label>
+              <label htmlFor="name">{isMr ? 'पूर्ण नाव' : 'Full Name'}</label>
               <input
                 id="name"
                 name="name"
@@ -256,7 +228,7 @@ export default function RegisterPage({ onOpenShareQr }) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="dob">{isMr ? 'जन्मतारीख (१८+) *' : 'Date of Birth (18+) *'}</label>
+              <label htmlFor="dob">{isMr ? 'जन्मतारीख (१८+)' : 'Date of Birth (18+)'}</label>
               <input
                 id="dob"
                 name="dob"
@@ -269,25 +241,42 @@ export default function RegisterPage({ onOpenShareQr }) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="gender">{isMr ? 'लिंग *' : 'Gender *'}</label>
-              <select
-                id="gender"
-                name="gender"
-                className="form-control"
-                value={form.gender}
+              <label htmlFor="blood_group">{isMr ? 'रक्तगट' : 'Blood Group'}</label>
+              <Select
+                id="blood_group"
+                name="blood_group"
+                value={form.blood_group}
                 onChange={handleChange}
                 required
               >
-                <option value="">{isMr ? 'निवडा' : 'Select'}</option>
-                <option value="Female">{isMr ? 'स्त्री' : 'Female'}</option>
-                <option value="Male">{isMr ? 'पुरुष' : 'Male'}</option>
-                <option value="Other">{isMr ? 'इतर' : 'Other'}</option>
-                <option value="Prefer not to say">{isMr ? 'सांगू इच्छित नाही' : 'Prefer not to say'}</option>
-              </select>
+                <option value="">{isMr ? 'रक्तगट निवडा' : 'Select blood group'}</option>
+                {BLOOD_GROUPS.map((group) => (
+                  <option key={group} value={group}>{bloodGroupName(group, isMr ? 'mr' : 'en')}</option>
+                ))}
+              </Select>
             </div>
 
+            <fieldset className="form-group full choice-group">
+              <legend>{isMr ? 'लिंग' : 'Gender'}</legend>
+              <div>
+                {Object.entries(GENDER_LABELS).map(([value, label]) => (
+                  <label key={value} className="choice">
+                    <input
+                      type="radio"
+                      name="gender"
+                      value={value}
+                      checked={form.gender === value}
+                      onChange={handleChange}
+                      required
+                    />
+                    <span>{isMr ? label.mr : label.en}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             <div className="form-group">
-              <label htmlFor="mobile">{isMr ? 'मोबाईल क्रमांक *' : 'Mobile Number *'}</label>
+              <label htmlFor="mobile">{isMr ? 'मोबाईल क्रमांक' : 'Mobile Number'}</label>
               <input
                 id="mobile"
                 name="mobile"
@@ -305,7 +294,7 @@ export default function RegisterPage({ onOpenShareQr }) {
 
             <div className="form-group">
               <label htmlFor="aadhaar_no">
-                {isMr ? 'आधार क्रमांक *' : 'Aadhaar Number *'}
+                {isMr ? 'आधार क्रमांक' : 'Aadhaar Number'}
               </label>
               <input
                 id="aadhaar_no"
@@ -332,7 +321,7 @@ export default function RegisterPage({ onOpenShareQr }) {
           <div className="form-grid">
             <div className="form-group full">
               <label htmlFor="address">
-                {isMr ? 'घर, रस्ता, खूण *' : 'House, Street, Landmark *'}
+                {isMr ? 'घर, रस्ता, खूण' : 'House, Street, Landmark'}
               </label>
               <textarea
                 id="address"
@@ -347,23 +336,22 @@ export default function RegisterPage({ onOpenShareQr }) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="district">{isMr ? 'जिल्हा *' : 'District *'}</label>
-              <select
+              <label htmlFor="district">{isMr ? 'जिल्हा' : 'District'}</label>
+              <Select
                 id="district"
                 name="district"
-                className="form-control"
                 value={form.district}
                 onChange={handleChange}
                 required
               >
-                <option value="">{isMr ? '-- जिल्हा निवडा --' : '-- Select District --'}</option>
+                <option value="">{isMr ? 'जिल्हा निवडा' : 'Select district'}</option>
                 {DISTRICT_NAMES.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
                 ))}
                 <option value="OTHER">{isMr ? 'इतर (हाताने लिहा)' : 'Other (Type manually)'}</option>
-              </select>
+              </Select>
               {form.district === 'OTHER' && (
                 <input
                   type="text"
@@ -378,12 +366,11 @@ export default function RegisterPage({ onOpenShareQr }) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="taluka">{isMr ? 'तालुका *' : 'Taluka *'}</label>
+              <label htmlFor="taluka">{isMr ? 'तालुका' : 'Taluka'}</label>
               {form.district !== 'OTHER' ? (
-                <select
+                <Select
                   id="taluka"
                   name="taluka"
-                  className="form-control"
                   value={form.taluka}
                   onChange={handleChange}
                   disabled={!form.district}
@@ -391,7 +378,7 @@ export default function RegisterPage({ onOpenShareQr }) {
                 >
                   <option value="">
                     {form.district
-                      ? isMr ? '-- तालुका निवडा --' : '-- Select Taluka --'
+                      ? isMr ? 'तालुका निवडा' : 'Select taluka'
                       : isMr ? 'प्रथम जिल्हा निवडा' : 'Select District first'}
                   </option>
                   {talukaOptions.map((t) => (
@@ -402,7 +389,7 @@ export default function RegisterPage({ onOpenShareQr }) {
                   {form.district && (
                     <option value="OTHER">{isMr ? 'इतर (हाताने लिहा)' : 'Other (Type manually)'}</option>
                   )}
-                </select>
+                </Select>
               ) : null}
               {(form.district === 'OTHER' || form.taluka === 'OTHER') && (
                 <input
@@ -418,7 +405,7 @@ export default function RegisterPage({ onOpenShareQr }) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="area">{isMr ? 'प्रभाग किंवा गाव *' : 'Ward or Village *'}</label>
+              <label htmlFor="area">{isMr ? 'प्रभाग किंवा गाव' : 'Ward or Village'}</label>
               <input
                 id="area"
                 name="area"
@@ -430,7 +417,7 @@ export default function RegisterPage({ onOpenShareQr }) {
             </div>
 
             <div className="form-group">
-              <label htmlFor="pin">{isMr ? 'पिन कोड *' : 'PIN Code *'}</label>
+              <label htmlFor="pin">{isMr ? 'पिन कोड' : 'PIN Code'}</label>
               <input
                 id="pin"
                 name="pin"
@@ -446,47 +433,34 @@ export default function RegisterPage({ onOpenShareQr }) {
             </div>
           </div>
 
-          <h2 className="section-heading">{isMr ? 'सहभाग आणि फोटो' : 'Role and Photo'}</h2>
+          <h2 className="section-heading">{isMr ? 'फोटो' : 'Photo'}</h2>
           <div className="form-grid">
             <div className="form-group full">
-              <label htmlFor="role">{isMr ? 'मला सहभागी व्हायचे आहे *' : 'I want to join as *'}</label>
-              <select
-                id="role"
-                name="role"
-                className="form-control"
-                value={form.role}
-                onChange={handleChange}
-              >
-                <option value="Member">{isMr ? 'सदस्य' : 'Member'}</option>
-                <option value="Volunteer">{isMr ? 'स्वयंसेवक' : 'Volunteer'}</option>
-                <option value="Booth worker">{isMr ? 'बूथ कार्यकर्ता' : 'Booth worker'}</option>
-                <option value="Supporter">{isMr ? 'समर्थक' : 'Supporter'}</option>
-              </select>
-            </div>
-
-            <div className="form-group full">
-              <label htmlFor="photo">{isMr ? 'पासपोर्ट फोटो *' : 'Passport-style Photo *'}</label>
               <div className="photo-upload-row">
-                <label
-                  htmlFor="photo"
-                  className="btn btn-outline"
-                  style={{ margin: 0, cursor: 'pointer' }}
-                >
-                  <UploadCloud size={15} />
-                  <span>
-                    {photo
-                      ? isMr ? 'फोटो बदला' : 'Change Photo'
-                      : isMr ? 'फोटो अपलोड करा (JPG / PNG)' : 'Upload Photo (JPG / PNG)'}
-                  </span>
-                </label>
-                <input
-                  id="photo"
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoChange}
-                  style={{ display: 'none' }}
+                <img
+                  key={photo ? 'chosen' : 'empty'}
+                  src={photo || PLACEHOLDER_PHOTO}
+                  alt={photo ? (isMr ? 'निवडलेला फोटो' : 'Chosen photo') : ''}
+                  className={`photo-preview ${photo ? 'enter' : ''}`}
                 />
-                {photo && <img src={photo} alt="Preview" className="photo-preview" />}
+                <div>
+                  <input
+                    id="photo"
+                    type="file"
+                    accept="image/*"
+                    className="visually-hidden"
+                    onChange={handlePhotoChange}
+                  />
+                  <label htmlFor="photo" className="btn btn-outline">
+                    <UploadCloud size={18} aria-hidden="true" />
+                    <span>
+                      {photo
+                        ? isMr ? 'फोटो बदला' : 'Change photo'
+                        : isMr ? 'पासपोर्ट फोटो निवडा' : 'Choose a passport photo'}
+                    </span>
+                  </label>
+                  <p>{isMr ? 'JPG किंवा PNG. पुढे तुम्ही फोटो क्रॉप करू शकता.' : 'JPG or PNG. You can crop it in the next step.'}</p>
+                </div>
               </div>
             </div>
           </div>
@@ -499,19 +473,18 @@ export default function RegisterPage({ onOpenShareQr }) {
               onChange={handleChange}
               required
             />
-            <span style={{ fontSize: '0.84rem' }}>
+            <span>
               {isMr
                 ? 'वरील माहिती व फोटो साठवण्यास आणि स्वराज्य सारथी फाउंडेशनच्या उपक्रमांसाठी संपर्क करण्यास माझी संमती आहे. मी ती हटवण्याची विनंती करू शकतो/शकते.'
                 : 'I agree that Swarajya Sarthi Foundation may store these details and my photo, and contact me about its activities. I can ask for them to be deleted.'}
             </span>
           </label>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          {error && <div className="alert alert-error" role="alert">{error}</div>}
 
           <button
             type="submit"
-            className="btn btn-primary"
-            style={{ width: '100%', marginTop: 14, padding: '10px 14px', fontSize: '0.95rem' }}
+            className="btn btn-primary btn-lg submit-btn"
             disabled={submitting}
           >
             {submitting
@@ -519,6 +492,11 @@ export default function RegisterPage({ onOpenShareQr }) {
               : isMr ? 'नोंदणी करा आणि कार्ड मिळवा' : 'Register & Get Card'}
           </button>
         </form>
+
+        <aside className="live-card">
+          <MembershipCard member={draftMember} showActions={false} qrUrl={`${window.location.origin}/register`} />
+          <p>{isMr ? 'माहिती भराल तसे तुमचे ओळखपत्र इथे तयार होईल.' : 'Your ID card takes shape here as you fill in the form.'}</p>
+        </aside>
       </div>
 
       <PhotoCropModal
@@ -529,6 +507,6 @@ export default function RegisterPage({ onOpenShareQr }) {
           setCropSource('');
         }}
       />
-    </div>
+    </main>
   );
 }

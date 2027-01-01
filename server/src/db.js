@@ -35,6 +35,8 @@ export async function initDatabase() {
     enableKeepAlive: true,
     keepAliveInitialDelay: 10000,
     charset: 'utf8mb4',
+    // Return DATE columns (dob) as 'YYYY-MM-DD' so time zones cannot shift the day
+    dateStrings: ['DATE'],
   };
 
   pool = mysql.createPool(poolConfig);
@@ -67,6 +69,7 @@ export async function initDatabase() {
       name VARCHAR(100) NOT NULL,
       dob DATE NOT NULL,
       gender ENUM('Female', 'Male', 'Other', 'Prefer not to say') NOT NULL,
+      blood_group VARCHAR(10) NULL DEFAULT NULL,
       mobile VARCHAR(10) NOT NULL UNIQUE,
       aadhaar_no VARCHAR(12) NULL,
       address VARCHAR(300) NOT NULL,
@@ -75,7 +78,9 @@ export async function initDatabase() {
       district VARCHAR(120) NOT NULL,
       state VARCHAR(80) NOT NULL DEFAULT 'Maharashtra',
       pin VARCHAR(6) NOT NULL,
-      role ENUM('Member', 'Volunteer', 'Booth worker', 'Supporter') NOT NULL DEFAULT 'Member',
+      role VARCHAR(60) NULL DEFAULT NULL,
+      role_district VARCHAR(120) NULL DEFAULT NULL,
+      role_area VARCHAR(120) NULL DEFAULT NULL,
       photo LONGTEXT NOT NULL,
       consent BOOLEAN NOT NULL DEFAULT TRUE,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -90,6 +95,26 @@ export async function initDatabase() {
   const [aadhaarCol] = await pool.query("SHOW COLUMNS FROM registrations LIKE 'aadhaar_no'");
   if (aadhaarCol.length === 0) {
     await pool.query('ALTER TABLE registrations ADD COLUMN aadhaar_no VARCHAR(12) NULL AFTER mobile');
+  }
+
+  const [bloodCol] = await pool.query("SHOW COLUMNS FROM registrations LIKE 'blood_group'");
+  if (bloodCol.length === 0) {
+    await pool.query('ALTER TABLE registrations ADD COLUMN blood_group VARCHAR(10) NULL DEFAULT NULL AFTER gender');
+  }
+
+  // Posts are assigned by an admin, so a new registration starts without one.
+  // Older tables allowed only four fixed roles; those values stay valid post codes.
+  const [[roleCol]] = await pool.query("SHOW COLUMNS FROM registrations LIKE 'role'");
+  if (roleCol.Null === 'NO' || /^enum/i.test(roleCol.Type)) {
+    await pool.query('ALTER TABLE registrations MODIFY COLUMN role VARCHAR(60) NULL DEFAULT NULL');
+  }
+  const [roleAreaCol] = await pool.query("SHOW COLUMNS FROM registrations LIKE 'role_area'");
+  if (roleAreaCol.length === 0) {
+    await pool.query(
+      `ALTER TABLE registrations
+       ADD COLUMN role_district VARCHAR(120) NULL DEFAULT NULL AFTER role,
+       ADD COLUMN role_area VARCHAR(120) NULL DEFAULT NULL AFTER role_district`
+    );
   }
 
   // Ensure fast B-tree indexes exist for high-speed search

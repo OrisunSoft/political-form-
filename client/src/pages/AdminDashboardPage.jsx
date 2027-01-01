@@ -1,99 +1,132 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
-  Legend,
-} from 'recharts';
-import {
-  Users,
-  CalendarCheck,
-  MapPin,
-  TrendingUp,
-  FileSpreadsheet,
-  QrCode,
-  Search,
-  Trash2,
-  CreditCard,
-  RefreshCw,
-  Pencil,
-  X,
-} from 'lucide-react';
-import { apiRequest, downloadAdminExcel } from '../api.js';
+import { ChevronDown, CreditCard, FileSpreadsheet, Pencil, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { apiRequest, downloadAdminExcel, getAdminToken, setAdminToken } from '../api.js';
 import MembershipCard from '../components/MembershipCard.jsx';
+import Modal from '../components/Modal.jsx';
+import PostDialog from '../components/PostDialog.jsx';
+import Select from '../components/Select.jsx';
+import { usePresence } from '../usePresence.js';
+import { GENDER_LABELS } from '../data/roles.js';
+import { BLOOD_GROUPS, bloodGroupName } from '../../../shared/bloodGroups.js';
+import { LEVELS, describePost, findLevel } from '../../../shared/posts.js';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
-const CHART_COLORS = ['#1f2a5c', '#e8871e', '#16794c', '#d95d16', '#4f62b5', '#f5a64b'];
+// The chart library loads only when the reports are opened
+const AdminReports = lazy(() => import('../components/AdminReports.jsx'));
 
-export default function AdminDashboardPage({ onOpenShareQr }) {
+const EMPTY_FILTERS = { level: 'ALL', role: 'ALL', gender: 'ALL', district: 'ALL' };
+const EDIT_FIELDS = ['name', 'dob', 'gender', 'blood_group', 'mobile', 'aadhaar_no', 'address', 'area', 'taluka', 'district', 'state', 'pin'];
+
+function formatDate(value) {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? '-'
+    : d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replaceAll('/', '-');
+}
+
+function PostButton({ member, lang, onClick }) {
+  const post = describePost(member, lang);
+  return (
+    <button type="button" className={`post-btn ${post ? '' : 'pending'}`} onClick={onClick}>
+      <span>
+        {post ? post.title : lang === 'mr' ? 'पद द्या' : 'Assign post'}
+        {post && !post.general && <small>{post.area || post.level}</small>}
+      </span>
+      <ChevronDown size={17} aria-hidden="true" />
+    </button>
+  );
+}
+
+export default function AdminDashboardPage() {
   const navigate = useNavigate();
+  const { isMr } = useLanguage();
+  const lang = isMr ? 'mr' : 'en';
+  const t = (mr, en) => (isMr ? mr : en);
+  const label = (labels, value) => labels[value]?.[isMr ? 'mr' : 'en'] || value;
+
+  const [tab, setTab] = useState('members');
   const [analytics, setAnalytics] = useState(null);
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
-
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('ALL');
-  const [genderFilter, setGenderFilter] = useState('ALL');
-  const [districtFilter, setDistrictFilter] = useState('ALL');
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
-  const [updatingRoleId, setUpdatingRoleId] = useState(null);
   const [error, setError] = useState('');
-  const [selectedMember, setSelectedMember] = useState(null);
-  const [editingMember, setEditingMember] = useState(null);
+  const [editError, setEditError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [cardMember, setCardMember] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [assigning, setAssigning] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const editModal = usePresence(editing);
+  const cardModal = usePresence(cardMember);
+  const postModal = usePresence(assigning);
+  const deleteModal = usePresence(deleting);
+  const toast = usePresence(notice);
+  const draft = editModal.shown;
+
+  // Every admin call goes through here so an expired session always returns to the login page
+  const adminRequest = useCallback(
+    async (path, options = {}) => {
+      try {
+        return await apiRequest(`/api/admin${path}`, { ...options, auth: true });
+      } catch (err) {
+        if (err.status === 401 || err.status === 403) {
+          setAdminToken('');
+          navigate('/admin/login', { replace: true });
+        }
+        throw err;
+      }
+    },
+    [navigate]
+  );
 
   const loadAnalytics = useCallback(async () => {
     try {
-      const analyticsRes = await apiRequest('/api/admin/analytics');
-      setAnalytics(analyticsRes);
+      setAnalytics(await adminRequest('/analytics'));
     } catch (err) {
-      setError(err.message || 'Failed to load analytics.');
+      setError(err.message);
     }
-  }, []);
+  }, [adminRequest]);
 
-  const loadRegistrations = useCallback(async () => {
+  const loadMembers = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
-
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: '12',
-      });
+      const params = new URLSearchParams({ page: String(page), limit: '12' });
       if (search.trim()) params.set('search', search.trim());
-      if (roleFilter !== 'ALL') params.set('role', roleFilter);
-      if (genderFilter !== 'ALL') params.set('gender', genderFilter);
-      if (districtFilter !== 'ALL') params.set('district', districtFilter);
-
-      const usersRes = await apiRequest(`/api/admin/registrations?${params.toString()}`);
-      setUsers(usersRes.data || []);
-      setPagination(usersRes.pagination || { total: 0, page: 1, totalPages: 1 });
+      Object.entries(filters).forEach(([key, value]) => value !== 'ALL' && params.set(key, value));
+      const res = await adminRequest(`/registrations?${params}`);
+      setUsers(res.data);
+      setPagination(res.pagination);
+      if (page > res.pagination.totalPages) setPage(res.pagination.totalPages);
     } catch (err) {
-      setError(err.message || 'Failed to load dashboard data.');
+      setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [page, search, roleFilter, genderFilter, districtFilter]);
+  }, [adminRequest, page, search, filters]);
 
-  const loadData = useCallback(() => {
+  useEffect(() => {
+    if (!getAdminToken()) {
+      navigate('/admin/login', { replace: true });
+      return;
+    }
     loadAnalytics();
-    loadRegistrations();
-  }, [loadAnalytics, loadRegistrations]);
+  }, [loadAnalytics, navigate]);
 
-  // Debounce search input (280ms) for instant, low-load searching
+  useEffect(() => {
+    if (getAdminToken()) loadMembers();
+  }, [loadMembers]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearch(searchInput);
@@ -103,777 +136,390 @@ export default function AdminDashboardPage({ onOpenShareQr }) {
   }, [searchInput]);
 
   useEffect(() => {
-    loadAnalytics();
-  }, [loadAnalytics]);
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(''), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  useEffect(() => {
-    loadRegistrations();
-  }, [loadRegistrations]);
-
-  const handleExportExcel = async () => {
-    try {
-      setExporting(true);
-      await downloadAdminExcel({
-        search: search.trim(),
-        role: roleFilter,
-        gender: genderFilter,
-        district: districtFilter,
-      });
-    } catch (err) {
-      setError(err.message || 'Excel export failed.');
-    } finally {
-      setExporting(false);
-    }
+  const changeFilter = (key, value) => {
+    // Posts belong to a level, so a new level clears the chosen post
+    setFilters((prev) => ({ ...prev, ...(key === 'level' && { role: 'ALL' }), [key]: value }));
+    setPage(1);
   };
 
-  const handleExportAllDatabase = async () => {
-    try {
-      setExporting(true);
-      await downloadAdminExcel({});
-    } catch (err) {
-      setError(err.message || 'Excel export failed.');
-    } finally {
-      setExporting(false);
-    }
+  const clearFilters = () => {
+    setSearchInput('');
+    setSearch('');
+    setFilters(EMPTY_FILTERS);
+    setPage(1);
+  };
+
+  const showPending = () => {
+    setTab('members');
+    setSearchInput('');
+    setFilters({ ...EMPTY_FILTERS, level: 'UNASSIGNED' });
+    setPage(1);
+  };
+
+  // PostDialog shows any error, including "already held by someone else"
+  const handlePostSave = async (member, values) => {
+    const saved = await adminRequest(`/registrations/${member.id}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify(values),
+    });
+    const post = describePost(saved, lang);
+    setAssigning(null);
+    setError('');
+    setNotice(
+      post
+        ? t(`${member.name}: "${post.title}" पद जतन झाले.`, `${member.name}: post saved as ${post.title}.`)
+        : t(`${member.name}: पद काढले.`, `${member.name}: post removed.`)
+    );
+    loadAnalytics();
+    loadMembers();
   };
 
   const handleDelete = async (member) => {
-    if (!window.confirm(`Delete registration for ${member.name} (${member.membership_id})?`)) {
-      return;
-    }
     try {
-      await apiRequest(`/api/admin/registrations/${member.id}`, {
-        method: 'DELETE',
-        auth: true,
-      });
-      loadData();
-    } catch (err) {
-      setError(err.message || 'Failed to delete registration.');
-    }
-  };
-
-  const handleRoleChange = async (member, newRole) => {
-    if (member.role === newRole) return;
-    try {
-      setUpdatingRoleId(member.id);
+      setDeleteBusy(true);
       setError('');
-      await apiRequest(`/api/admin/registrations/${member.id}`, {
-        method: 'PATCH',
-        auth: true,
-        body: JSON.stringify({ role: newRole }),
-      });
-      await loadData();
+      await adminRequest(`/registrations/${member.id}`, { method: 'DELETE' });
+      setNotice(t('नोंदणी हटवली.', 'Registration deleted.'));
+      loadAnalytics();
+      loadMembers();
     } catch (err) {
-      setError(err.message || 'Failed to update role.');
+      setError(err.message);
     } finally {
-      setUpdatingRoleId(null);
+      setDeleting(null);
+      setDeleteBusy(false);
     }
-  };
-
-  const openEditModal = (member) => {
-    setEditingMember({
-      ...member,
-      dob: String(member.dob).slice(0, 10),
-    });
   };
 
   const handleEditSave = async (e) => {
     e.preventDefault();
-    if (!editingMember) return;
     try {
       setSavingEdit(true);
-      setError('');
-      await apiRequest(`/api/admin/registrations/${editingMember.id}`, {
+      setEditError('');
+      await adminRequest(`/registrations/${editing.id}`, {
         method: 'PATCH',
-        auth: true,
-        body: JSON.stringify({
-          name: editingMember.name,
-          dob: editingMember.dob,
-          gender: editingMember.gender,
-          mobile: editingMember.mobile,
-          aadhaar_no: editingMember.aadhaar_no || '',
-          address: editingMember.address,
-          area: editingMember.area,
-          taluka: editingMember.taluka,
-          district: editingMember.district,
-          state: editingMember.state,
-          pin: editingMember.pin,
-          role: editingMember.role,
-        }),
+        body: JSON.stringify(Object.fromEntries(EDIT_FIELDS.map((key) => [key, editing[key] ?? '']))),
       });
-      setEditingMember(null);
-      await loadData();
+      setEditing(null);
+      setNotice(t('माहिती जतन झाली.', 'Details saved.'));
+      loadAnalytics();
+      loadMembers();
     } catch (err) {
-      setError(err.message || 'Failed to update member details.');
+      setEditError(err.message);
     } finally {
       setSavingEdit(false);
     }
   };
 
-  const totals = analytics?.totals || {
-    totalRegistrations: 0,
-    todayRegistrations: 0,
-    last7DaysRegistrations: 0,
-    totalDistricts: 0,
-    totalTalukas: 0,
+  const handleExport = async () => {
+    try {
+      setExporting(true);
+      setError('');
+      await downloadAdminExcel({ search: search.trim(), ...filters });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExporting(false);
+    }
   };
 
+  const totals = analytics?.totals;
+  const filterCount = Object.values(filters).filter((v) => v !== 'ALL').length;
+  const isFiltered = Boolean(search.trim()) || filterCount > 0;
+  const editInput = (key, mr, en, props = {}) => (
+    <div className={`form-group ${props.full ? 'full' : ''}`}>
+      <label htmlFor={`edit-${key}`}>{t(mr, en)}</label>
+      <input
+        id={`edit-${key}`}
+        className="form-control"
+        value={draft[key] || ''}
+        onChange={(e) => setEditing({ ...editing, [key]: e.target.value })}
+        required
+        {...props.input}
+      />
+    </div>
+  );
+
   return (
-    <div className="container">
-      {/* Top Action Bar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          flexWrap: 'wrap',
-          marginBottom: 20,
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, color: 'var(--navy)', fontSize: '1.55rem' }}>
-            Admin Analytics & Registrations
-          </h2>
-          <span style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
-            Real-time MySQL data analysis, charts, member cards, and one-click Excel export
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-outline" onClick={onOpenShareQr}>
-            <QrCode size={16} />
-            <span>Form QR & Link</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-success"
-            onClick={handleExportAllDatabase}
-            disabled={exporting}
-          >
-            <FileSpreadsheet size={16} />
-            <span>{exporting ? 'Exporting...' : 'Export Full DB (.xlsx)'}</span>
-          </button>
-
-          <button type="button" className="btn btn-outline" onClick={loadData}>
-            <RefreshCw size={16} />
-            <span>Refresh</span>
+    <main className="admin-page">
+      <div className="page-width admin-main">
+        <div className="admin-head">
+          <h1>{t('सदस्य व्यवस्थापन', 'Member management')}</h1>
+          <button type="button" className="btn btn-outline" onClick={handleExport} disabled={exporting}>
+            <FileSpreadsheet size={17} aria-hidden="true" />
+            <span>{exporting ? t('तयार होत आहे...', 'Exporting...') : t('Excel डाउनलोड', 'Download Excel')}</span>
           </button>
         </div>
-      </div>
 
-      {error && <div className="alert alert-error" style={{ marginBottom: 18 }}>{error}</div>}
-
-      {/* KPI Cards */}
-      <div className="kpi-grid">
-        <div className="kpi-card">
+        <dl className="stat-row">
           <div>
-            <div className="kpi-label">Total Registered</div>
-            <div className="kpi-value">{totals.totalRegistrations}</div>
+            <dt>{t('एकूण सदस्य', 'Total members')}</dt>
+            <dd>{totals?.totalRegistrations.toLocaleString('en-IN') ?? '-'}</dd>
           </div>
-          <Users size={30} color="#e8871e" />
+          <div>
+            <dt>{t('आजची नोंदणी', 'Registered today')}</dt>
+            <dd>{totals?.todayRegistrations.toLocaleString('en-IN') ?? '-'}</dd>
+          </div>
+          <div>
+            <dt>{t('मागील ७ दिवस', 'Last 7 days')}</dt>
+            <dd>{totals?.last7DaysRegistrations.toLocaleString('en-IN') ?? '-'}</dd>
+          </div>
+          <div>
+            <dt>{t('पद देणे बाकी', 'Post not assigned')}</dt>
+            <dd>
+              {totals?.pendingRoles.toLocaleString('en-IN') ?? '-'}
+              {totals?.pendingRoles > 0 && (
+                <button type="button" className="text-btn" onClick={showPending}>
+                  {t('यादी पहा', 'View list')}
+                </button>
+              )}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="tabs" role="tablist">
+          {[
+            ['members', t('सदस्य', 'Members')],
+            ['reports', t('अहवाल', 'Reports')],
+          ].map(([key, text]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+              {text}
+            </button>
+          ))}
         </div>
 
-        <div className="kpi-card navy">
-          <div>
-            <div className="kpi-label">Registered Today</div>
-            <div className="kpi-value">{totals.todayRegistrations}</div>
-          </div>
-          <CalendarCheck size={30} color="#1f2a5c" />
-        </div>
+        {error && <div className="alert alert-error admin-alert" role="alert">{error}</div>}
+        <div className="toast-region" role="status">{toast.shown && <div className={`toast ${toast.closing ? 'closing' : ''}`}>{toast.shown}</div>}</div>
 
-        <div className="kpi-card">
-          <div>
-            <div className="kpi-label">Last 7 Days</div>
-            <div className="kpi-value">{totals.last7DaysRegistrations}</div>
-          </div>
-          <TrendingUp size={30} color="#e8871e" />
-        </div>
-
-        <div className="kpi-card navy">
-          <div>
-            <div className="kpi-label">Districts / Talukas</div>
-            <div className="kpi-value">
-              {totals.totalDistricts} / {totals.totalTalukas}
-            </div>
-          </div>
-          <MapPin size={30} color="#1f2a5c" />
-        </div>
-      </div>
-
-      {/* Charts Grid */}
-      <div className="charts-grid">
-        <div className="chart-card">
-          <h3>Daily Registration Trend (Last 30 Days)</h3>
-          <div style={{ width: '100%', height: 260 }}>
-            <ResponsiveContainer>
-              <AreaChart data={analytics?.dailyTrend || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e8f2" />
-                <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Area
-                  type="monotone"
-                  dataKey="count"
-                  name="Registrations"
-                  stroke="#e8871e"
-                  fill="#fde3c4"
-                  strokeWidth={2.5}
+        {tab === 'members' && (
+          <section className="card-box admin-table-card enter">
+            <div className={`admin-toolbar ${showFilters ? 'open' : ''}`}>
+              <div className="search-box">
+                <Search size={18} aria-hidden="true" />
+                <input
+                  type="search"
+                  className="form-control"
+                  aria-label={t('सदस्य शोधा', 'Search members')}
+                  placeholder={t('नाव, मोबाईल किंवा सदस्य क्रमांक', 'Name, mobile or membership ID')}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
                 />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="chart-card">
-          <h3>Role Distribution (सहभाग प्रकार)</h3>
-          <div style={{ width: '100%', height: 260 }}>
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie
-                  data={analytics?.byRole || []}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={52}
-                  outerRadius={88}
-                  paddingAngle={3}
-                  label
-                >
-                  {(analytics?.byRole || []).map((entry, idx) => (
-                    <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="chart-card">
-          <h3>Top Districts (जिल्हानिहाय नोंदणी)</h3>
-          <div style={{ width: '100%', height: 260 }}>
-            <ResponsiveContainer>
-              <BarChart data={analytics?.byDistrict || []} layout="vertical" margin={{ left: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e8f2" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
-                <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="value" name="Members" fill="#1f2a5c" radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="chart-card">
-          <h3>Gender & Age Group Breakdown</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, height: 260 }}>
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie
-                  data={analytics?.byGender || []}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={70}
-                  label
-                >
-                  {(analytics?.byGender || []).map((entry, idx) => (
-                    <Cell key={entry.name} fill={CHART_COLORS[(idx + 1) % CHART_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-              </PieChart>
-            </ResponsiveContainer>
-
-            <ResponsiveContainer>
-              <BarChart data={analytics?.ageGroups || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e8f2" />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="value" name="Age Group" fill="#e8871e" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Registered Users Table */}
-      <div className="card-box">
-        <div className="table-toolbar">
-          <div className="filter-group">
-            <div style={{ position: 'relative', minWidth: 220, flex: 1, maxWidth: 320 }}>
-              <Search
-                size={16}
-                style={{
-                  position: 'absolute',
-                  left: 11,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--muted)',
-                }}
-              />
-              <input
-                type="text"
-                className="form-control"
-                style={{ paddingLeft: 34, paddingRight: searchInput ? 30 : 10 }}
-                placeholder="Fast search: Name, Mobile, Aadhaar, ID..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={() => setSearchInput('')}
-                  aria-label="Clear search"
-                  style={{
-                    position: 'absolute',
-                    right: 8,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    border: 'none',
-                    background: 'transparent',
-                    color: 'var(--muted)',
-                    cursor: 'pointer',
-                    padding: 2,
-                  }}
-                >
-                  <X size={14} />
+              </div>
+              <button type="button" className="btn btn-outline filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                <span>{t('फिल्टर', 'Filters')}{filterCount > 0 && ` (${filterCount})`}</span>
+              </button>
+              <Select
+                aria-label={t('स्तर', 'Level')}
+                value={filters.level}
+                onChange={(e) => changeFilter('level', e.target.value)}
+              >
+                <option value="ALL">{t('सर्व स्तर', 'All levels')}</option>
+                <option value="UNASSIGNED">{t('पद दिलेले नाही', 'Not assigned')}</option>
+                {LEVELS.map((l) => (
+                  <option key={l.code} value={l.code}>{l[lang]}</option>
+                ))}
+              </Select>
+              <Select
+                aria-label={t('पद', 'Post')}
+                value={filters.role}
+                disabled={!findLevel(filters.level)}
+                onChange={(e) => changeFilter('role', e.target.value)}
+              >
+                <option value="ALL">{t('सर्व पदे', 'All posts')}</option>
+                {findLevel(filters.level)?.posts.map((post) => (
+                  <option key={post.code} value={post.code}>{post[lang]}</option>
+                ))}
+              </Select>
+              <Select
+                aria-label={t('लिंग', 'Gender')}
+                value={filters.gender}
+                onChange={(e) => changeFilter('gender', e.target.value)}
+              >
+                <option value="ALL">{t('सर्व लिंग', 'All genders')}</option>
+                {Object.keys(GENDER_LABELS).map((g) => (
+                  <option key={g} value={g}>{label(GENDER_LABELS, g)}</option>
+                ))}
+              </Select>
+              <Select
+                aria-label={t('जिल्हा', 'District')}
+                value={filters.district}
+                onChange={(e) => changeFilter('district', e.target.value)}
+              >
+                <option value="ALL">{t('सर्व जिल्हे', 'All districts')}</option>
+                {(analytics?.districts || []).map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </Select>
+              {isFiltered && (
+                <button type="button" className="btn btn-outline clear-btn" onClick={clearFilters}>
+                  <X size={16} aria-hidden="true" />
+                  <span>{t('निवड काढा', 'Clear')}</span>
                 </button>
               )}
             </div>
 
-            <select
-              className="form-control"
-              style={{ width: 'auto', minWidth: 140 }}
-              value={roleFilter}
-              onChange={(e) => {
-                setRoleFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="ALL">All Roles</option>
-              <option value="Member">Member</option>
-              <option value="Volunteer">Volunteer</option>
-              <option value="Booth worker">Booth worker</option>
-              <option value="Supporter">Supporter</option>
-            </select>
-
-            <select
-              className="form-control"
-              style={{ width: 'auto', minWidth: 140 }}
-              value={genderFilter}
-              onChange={(e) => {
-                setGenderFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="ALL">All Genders</option>
-              <option value="Female">Female</option>
-              <option value="Male">Male</option>
-              <option value="Other">Other</option>
-              <option value="Prefer not to say">Prefer not to say</option>
-            </select>
-
-            <select
-              className="form-control"
-              style={{ width: 'auto', minWidth: 150 }}
-              value={districtFilter}
-              onChange={(e) => {
-                setDistrictFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="ALL">All Districts</option>
-              {(analytics?.districts || []).map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handleExportExcel}
-            disabled={exporting}
-          >
-            <FileSpreadsheet size={16} />
-            <span>Export Filtered Excel</span>
-          </button>
-        </div>
-
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Photo</th>
-                <th>Membership ID</th>
-                <th>Name</th>
-                <th>Mobile</th>
-                <th>Aadhaar No.</th>
-                <th>Gender</th>
-                <th>Role</th>
-                <th>Location</th>
-                <th>Registered</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading && (
+            <table className="members-table" aria-busy={loading}>
+              <thead>
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: 24 }}>
-                    Loading registered members...
-                  </td>
+                  <th>{t('सदस्य', 'Member')}</th>
+                  <th>{t('मोबाईल', 'Mobile')}</th>
+                  <th>{t('ठिकाण', 'Location')}</th>
+                  <th>{t('रक्तगट', 'Blood group')}</th>
+                  <th>{t('नोंदणी', 'Registered')}</th>
+                  <th>{t('पद', 'Post')}</th>
+                  <th>{t('कृती', 'Actions')}</th>
                 </tr>
-              )}
-              {!loading && users.length === 0 && (
-                <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: 24, color: 'var(--muted)' }}>
-                    No registrations match the current filters.
-                  </td>
-                </tr>
-              )}
-              {!loading &&
-                users.map((u) => (
+              </thead>
+              <tbody>
+                {users.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="table-empty">
+                      {loading
+                        ? t('सदस्य लोड होत आहेत...', 'Loading members...')
+                        : isFiltered
+                          ? t('या निवडीशी जुळणारे सदस्य नाहीत.', 'No members match these filters.')
+                          : t('अजून एकही नोंदणी झालेली नाही.', 'No registrations yet.')}
+                    </td>
+                  </tr>
+                )}
+                {users.map((u) => (
                   <tr key={u.id}>
-                    <td>
-                      <img src={u.photo} alt={u.name} className="avatar-thumb" />
-                    </td>
-                    <td>
-                      <strong>{u.membership_id}</strong>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{u.name}</div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-                        DOB: {String(u.dob).slice(0, 10)}
+                    <td className="cell-member">
+                      <div className="member-cell">
+                        <img src={u.photo} alt="" />
+                        <div>
+                          <strong>{u.name}</strong>
+                          <span>{u.membership_id}</span>
+                        </div>
                       </div>
                     </td>
-                    <td>{u.mobile}</td>
-                    <td style={{ whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: '0.82rem' }}>
-                      {u.aadhaar_no || '-'}
+                    <td className="cell-meta">{u.mobile}</td>
+                    <td className="cell-meta">{u.taluka}, {u.district}</td>
+                    <td className="cell-meta">{u.blood_group ? bloodGroupName(u.blood_group, lang) : '-'}</td>
+                    <td className="cell-meta">{formatDate(u.created_at)}</td>
+                    <td className="cell-post">
+                      <PostButton member={u} lang={lang} onClick={() => setAssigning(u)} />
                     </td>
-                    <td>{u.gender}</td>
-                    <td>
-                      <select
-                        className="form-control"
-                        style={{ padding: '4px 8px', fontSize: '0.8rem', minWidth: 120 }}
-                        value={u.role}
-                        disabled={updatingRoleId === u.id}
-                        onChange={(e) => handleRoleChange(u, e.target.value)}
-                        aria-label={`Change role for ${u.name}`}
-                      >
-                        <option value="Member">Member</option>
-                        <option value="Volunteer">Volunteer</option>
-                        <option value="Booth worker">Booth worker</option>
-                        <option value="Supporter">Supporter</option>
-                      </select>
-                    </td>
-                    <td>
-                      <div>
-                        {u.area}, {u.taluka}
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-                        {u.district} - {u.pin}
-                      </div>
-                    </td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.84rem' }}>
-                      {new Date(u.created_at).toLocaleDateString()}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          style={{ padding: '5px 9px', fontSize: '0.8rem' }}
-                          onClick={() => openEditModal(u)}
-                          title="Edit member"
-                        >
-                          <Pencil size={13} />
-                          <span>Edit</span>
+                    <td className="cell-actions">
+                      <div className="row-actions">
+                        <button type="button" className="icon-btn" onClick={() => setCardMember(u)} title={t('ओळखपत्र पहा', 'View card')} aria-label={t(`${u.name} यांचे ओळखपत्र`, `View card of ${u.name}`)}>
+                          <CreditCard size={18} />
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          style={{ padding: '5px 9px', fontSize: '0.8rem' }}
-                          onClick={() => setSelectedMember(u)}
-                        >
-                          <CreditCard size={13} />
-                          <span>Card</span>
+                        <button type="button" className="icon-btn" onClick={() => { setEditError(''); setEditing(u); }} title={t('माहिती बदला', 'Edit')} aria-label={t(`${u.name} यांची माहिती बदला`, `Edit ${u.name}`)}>
+                          <Pencil size={18} />
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-danger"
-                          style={{ padding: '5px 8px' }}
-                          onClick={() => handleDelete(u)}
-                          title="Delete registration"
-                        >
-                          <Trash2 size={13} />
+                        <button type="button" className="icon-btn danger" onClick={() => setDeleting(u)} title={t('हटवा', 'Delete')} aria-label={t(`${u.name} यांची नोंदणी हटवा`, `Delete ${u.name}`)}>
+                          <Trash2 size={18} />
                         </button>
                       </div>
                     </td>
                   </tr>
                 ))}
-            </tbody>
-          </table>
-        </div>
+              </tbody>
+            </table>
 
-        {/* Pagination */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: 14,
-            flexWrap: 'wrap',
-            gap: 10,
-          }}
-        >
-          <span style={{ fontSize: '0.88rem', color: 'var(--muted)' }}>
-            Showing {users.length} of {pagination.total} registered members (Page {pagination.page} of{' '}
-            {pagination.totalPages})
-          </span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-outline"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline"
-              disabled={page >= pagination.totalPages}
-              onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
+            <div className="pager">
+              <span>
+                {t(
+                  `एकूण ${pagination.total} सदस्य, पान ${pagination.page} / ${pagination.totalPages}`,
+                  `${pagination.total} members, page ${pagination.page} of ${pagination.totalPages}`
+                )}
+              </span>
+              <button type="button" className="btn btn-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                {t('मागे', 'Previous')}
+              </button>
+              <button type="button" className="btn btn-outline" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>
+                {t('पुढे', 'Next')}
+              </button>
+            </div>
+          </section>
+        )}
 
-      {/* Edit Member Modal */}
-      {editingMember && (
-        <div className="modal-backdrop" onClick={() => setEditingMember(null)}>
-          <div
-            className="modal-panel"
-            style={{ maxWidth: 560, maxHeight: '90vh', overflowY: 'auto' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setEditingMember(null)}
-              aria-label="Close"
-              style={{
-                position: 'absolute',
-                top: 12,
-                right: 12,
-                background: '#f1f5f9',
-                border: 'none',
-                borderRadius: '50%',
-                width: 30,
-                height: 30,
-                display: 'grid',
-                placeItems: 'center',
-                cursor: 'pointer',
-              }}
-            >
-              <X size={16} />
-            </button>
-            <h3 style={{ margin: '0 0 12px', color: 'var(--brand-dark)', fontSize: '1.08rem' }}>
-              Edit Member — {editingMember.membership_id}
-            </h3>
+        {tab === 'reports' && analytics && (
+          <Suspense fallback={<p className="report-empty">{t('अहवाल लोड होत आहे...', 'Loading reports...')}</p>}>
+            <AdminReports analytics={analytics} onShowPending={showPending} />
+          </Suspense>
+        )}
 
-            <form onSubmit={handleEditSave} className="form-grid">
-              <div className="form-group full">
-                <label>Full Name</label>
-                <input
-                  className="form-control"
-                  value={editingMember.name}
-                  onChange={(e) => setEditingMember({ ...editingMember, name: e.target.value })}
-                  required
-                />
+        {draft && (
+          <Modal closing={editModal.closing} title={t('सदस्याची माहिती बदला', 'Edit member')} closeLabel={t('बंद करा', 'Close')} onClose={() => setEditing(null)}>
+            <form onSubmit={handleEditSave}>
+              <div className="form-grid">
+                {editInput('name', 'पूर्ण नाव', 'Full name', { full: true, input: { maxLength: 100 } })}
+                {editInput('dob', 'जन्मतारीख', 'Date of birth', { input: { type: 'date' } })}
+                <div className="form-group">
+                  <label htmlFor="edit-gender">{t('लिंग', 'Gender')}</label>
+                  <Select id="edit-gender" value={draft.gender} onChange={(e) => setEditing({ ...editing, gender: e.target.value })}>
+                    {Object.keys(GENDER_LABELS).map((g) => (
+                      <option key={g} value={g}>{label(GENDER_LABELS, g)}</option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="form-group full">
+                  <label htmlFor="edit-blood">{t('रक्तगट', 'Blood group')}</label>
+                  <Select id="edit-blood" value={draft.blood_group || ''} onChange={(e) => setEditing({ ...editing, blood_group: e.target.value })}>
+                    <option value="">{t('नोंदवलेला नाही', 'Not recorded')}</option>
+                    {BLOOD_GROUPS.map((group) => (
+                      <option key={group} value={group}>{bloodGroupName(group, lang)}</option>
+                    ))}
+                  </Select>
+                </div>
+                {editInput('mobile', 'मोबाईल क्रमांक', 'Mobile number', { input: { pattern: '[6-9][0-9]{9}', maxLength: 10, inputMode: 'numeric' } })}
+                {editInput('aadhaar_no', 'आधार क्रमांक', 'Aadhaar number', { input: { pattern: '[0-9]{12}', maxLength: 12, inputMode: 'numeric', required: false } })}
+                {editInput('address', 'पत्ता', 'Address', { full: true, input: { maxLength: 300 } })}
+                {editInput('area', 'प्रभाग किंवा गाव', 'Ward or village')}
+                {editInput('taluka', 'तालुका', 'Taluka')}
+                {editInput('district', 'जिल्हा', 'District')}
+                {editInput('pin', 'पिन कोड', 'PIN code', { input: { pattern: '[1-9][0-9]{5}', maxLength: 6, inputMode: 'numeric' } })}
               </div>
-
-              <div className="form-group">
-                <label>Date of Birth</label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={editingMember.dob}
-                  onChange={(e) => setEditingMember({ ...editingMember, dob: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Gender</label>
-                <select
-                  className="form-control"
-                  value={editingMember.gender}
-                  onChange={(e) => setEditingMember({ ...editingMember, gender: e.target.value })}
-                  required
-                >
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
-                  <option value="Other">Other</option>
-                  <option value="Prefer not to say">Prefer not to say</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Mobile Number</label>
-                <input
-                  className="form-control"
-                  pattern="[6-9][0-9]{9}"
-                  maxLength={10}
-                  value={editingMember.mobile}
-                  onChange={(e) => setEditingMember({ ...editingMember, mobile: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Aadhaar Number (Optional)</label>
-                <input
-                  className="form-control"
-                  pattern="[0-9]{12}"
-                  maxLength={12}
-                  inputMode="numeric"
-                  value={editingMember.aadhaar_no || ''}
-                  onChange={(e) =>
-                    setEditingMember({
-                      ...editingMember,
-                      aadhaar_no: e.target.value.replace(/\D/g, '').slice(0, 12),
-                    })
-                  }
-                  placeholder="12-digit Aadhaar"
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Role</label>
-                <select
-                  className="form-control"
-                  value={editingMember.role}
-                  onChange={(e) => setEditingMember({ ...editingMember, role: e.target.value })}
-                >
-                  <option value="Member">Member</option>
-                  <option value="Volunteer">Volunteer</option>
-                  <option value="Booth worker">Booth worker</option>
-                  <option value="Supporter">Supporter</option>
-                </select>
-              </div>
-
-              <div className="form-group full">
-                <label>Address</label>
-                <input
-                  className="form-control"
-                  value={editingMember.address}
-                  onChange={(e) => setEditingMember({ ...editingMember, address: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Ward / Village</label>
-                <input
-                  className="form-control"
-                  value={editingMember.area}
-                  onChange={(e) => setEditingMember({ ...editingMember, area: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Taluka</label>
-                <input
-                  className="form-control"
-                  value={editingMember.taluka}
-                  onChange={(e) => setEditingMember({ ...editingMember, taluka: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>District</label>
-                <input
-                  className="form-control"
-                  value={editingMember.district}
-                  onChange={(e) => setEditingMember({ ...editingMember, district: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>PIN Code</label>
-                <input
-                  className="form-control"
-                  pattern="[1-9][0-9]{5}"
-                  maxLength={6}
-                  value={editingMember.pin}
-                  onChange={(e) => setEditingMember({ ...editingMember, pin: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="form-group full" style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-                <button type="button" className="btn btn-outline" onClick={() => setEditingMember(null)}>
-                  Cancel
-                </button>
+              {editError && <div className="alert alert-error" role="alert">{editError}</div>}
+              <div className="modal-actions">
+                <button type="button" className="btn btn-outline" onClick={() => setEditing(null)}>{t('रद्द करा', 'Cancel')}</button>
                 <button type="submit" className="btn btn-primary" disabled={savingEdit}>
-                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                  {savingEdit ? t('जतन होत आहे...', 'Saving...') : t('जतन करा', 'Save')}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </Modal>
+        )}
 
-      {/* Member Card Preview Modal */}
-      {selectedMember && (
-        <div className="modal-backdrop" onClick={() => setSelectedMember(null)}>
-          <div
-            className="modal-panel"
-            style={{ maxWidth: 620 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedMember(null)}
-              aria-label="Close"
-              style={{
-                position: 'absolute',
-                top: 12,
-                right: 12,
-                background: '#f2f4fa',
-                border: 'none',
-                borderRadius: '50%',
-                width: 34,
-                height: 34,
-                display: 'grid',
-                placeItems: 'center',
-                cursor: 'pointer',
-              }}
-            >
-              <X size={18} />
-            </button>
-            <h3 style={{ margin: '0 0 14px', color: 'var(--navy)' }}>
-              Member Digital Card — {selectedMember.membership_id}
-            </h3>
-            <MembershipCard member={selectedMember} />
-          </div>
-        </div>
-      )}
-    </div>
+        {postModal.shown && (
+          <PostDialog
+            key={postModal.shown.id}
+            member={postModal.shown}
+            closing={postModal.closing}
+            onSave={handlePostSave}
+            onClose={() => setAssigning(null)}
+          />
+        )}
+
+        {cardModal.shown && (
+          <Modal closing={cardModal.closing} title={t('डिजिटल ओळखपत्र', 'Digital ID card')} closeLabel={t('बंद करा', 'Close')} width={640} onClose={() => setCardMember(null)}>
+            <MembershipCard member={cardModal.shown} fit />
+          </Modal>
+        )}
+
+        {deleteModal.shown && (
+          <Modal closing={deleteModal.closing} title={t('नोंदणी हटवायची का?', 'Delete registration?')} closeLabel={t('बंद करा', 'Close')} width={420} onClose={() => setDeleting(null)}>
+            <p className="delete-text">
+              <strong>{deleteModal.shown.name}</strong> ({deleteModal.shown.membership_id})
+              <br />
+              {t('ही नोंदणी कायमची हटेल. ती परत आणता येणार नाही.', 'This permanently deletes the registration. It cannot be restored.')}
+            </p>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setDeleting(null)}>{t('रद्द करा', 'Cancel')}</button>
+              <button type="button" className="btn btn-primary" disabled={deleteBusy || !deleting} onClick={() => handleDelete(deleting)}>
+                {deleteBusy ? t('हटवत आहे...', 'Deleting...') : t('हटवा', 'Delete')}
+              </button>
+            </div>
+          </Modal>
+        )}
+      </div>
+    </main>
   );
 }
