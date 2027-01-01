@@ -1,4 +1,4 @@
-import { missingSettings } from './env.js';
+import './env.js';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { initDatabase } from './db.js';
 import registrationsRouter from './routes/registrations.js';
 import adminRouter from './routes/admin.js';
+import { loadAdminSettings } from './middleware/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,12 +40,8 @@ if (fs.existsSync(clientDist)) {
   });
 }
 
-const missing = missingSettings();
-if (missing.length > 0) {
-  console.warn(`Missing environment settings: ${missing.join(', ')}. See server/.env.example.`);
-}
-
 initDatabase()
+  .then(loadAdminSettings)
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Swarajya Sarthi Foundation API running at http://localhost:${PORT}`);
