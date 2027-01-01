@@ -83,7 +83,7 @@ export default function ShareQrModal({ isOpen, onClose }) {
           level="H"
           includeMargin
         />
-        <span style={{ marginTop: 6, fontWeight: 800, color: 'var(--brand-dark)', fontSize: '1rem' }}>
+        <span style={{ marginTop: 6, fontWeight: 700, color: 'var(--brand-dark)', fontSize: '1rem' }}>
           {isMr ? 'स्वराज्य सारथी फाउंडेशन — नोंदणी अर्ज' : 'Swarajya Sarthi Foundation — Registration'}
         </span>
       </div>

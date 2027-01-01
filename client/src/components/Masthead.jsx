@@ -1,17 +1,6 @@
-// The steering wheel comes from the foundation's emblem: "sarthi" is the one who steers
-export function Wheel({ className = '' }) {
-  return (
-    <svg className={`wheel ${className}`} viewBox="0 0 400 400" aria-hidden="true">
-      <g className="wheel-turn">
-        <circle cx="200" cy="200" r="178" fill="none" stroke="currentColor" strokeWidth="36" />
-        <path
-          fill="currentColor"
-          d="M200 146c-52 0-112 16-166 20v44c54 2 92 20 120 38 22 15 28 50 30 118h32c2-68 8-103 30-118 28-18 66-36 120-38v-44c-54-4-114-20-166-20Z"
-        />
-        <circle cx="200" cy="200" r="30" className="wheel-hub" />
-      </g>
-    </svg>
-  );
+// The foundation's emblem as a faint background mark
+export function Watermark() {
+  return <img className="watermark" src="/ssf-logo.jpg" alt="" aria-hidden="true" />;
 }
 
 // Tricolour ribbon from the ID card, used as the lower edge of every maroon masthead
@@ -29,8 +18,8 @@ export function Ribbon() {
 export default function Masthead({ title, text, children }) {
   return (
     <div className="masthead no-print">
-      <div className="wheel-clip">
-        <Wheel />
+      <div className="watermark-clip">
+        <Watermark />
       </div>
       <div className="page-width masthead-body">
         <h1>{title}</h1>

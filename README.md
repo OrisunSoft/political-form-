@@ -3,9 +3,9 @@
 Full-stack responsive web application built with **React (Vite)**, **Node.js (Express)**, and **MySQL / MariaDB**.
 
 ## Features
-- **Home Page (`/`)**: Introduces the foundation's online registration, with a Register button in the header that opens the form.
+- **Home Page (`/`)**: Introduces the foundation's online registration, its committee levels and posts, regions and contact number, with a Register button in the header that opens the form.
 - **Bilingual Registration Form (`/register`)**: Marathi + English form with 18+ age validation, Indian mobile & PIN validation, client-side photo compression, and consent checkbox.
-- **Instant Digital Membership Card (`/card/:membershipId`)**: Generates a branded membership card with portrait photo, member details, and a **scannable QR code** that opens the verified card on the website. One Share button sends the card picture and its link together; the card can also be downloaded as a PDF.
+- **Instant Digital Membership Card (`/card/:membershipId`)**: Generates a branded membership card with portrait photo, member details, and a **scannable QR code** that opens the verified card on the website. One Share button sends the card picture and its link together; the card can also be downloaded as a PDF. The card has a front and a back in the standard ID card size (85.6 x 53.98 mm); the PDF holds one side per page, so print it at 100% ("Actual size"). Printing the card page itself puts both sides on one A4 sheet.
 - **Form QR & Link Modal**: Available in both the header and Admin dashboard to copy the form URL or download a high-resolution QR code PNG.
 - **Find Card (`/find-card`)**: Look up any existing member card by Membership ID or 10-digit Mobile Number.
 - **Admin Dashboard (`/admin`)**:

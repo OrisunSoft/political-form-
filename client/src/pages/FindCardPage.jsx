@@ -64,8 +64,8 @@ export default function FindCardPage() {
         {!member && !error && (
           <p className="role-note">
             {isMr
-              ? 'कार्ड सापडल्यावर ते इथे दिसेल. तुम्ही ते PDF किंवा PNG मध्ये डाउनलोड करू शकता.'
-              : 'Your card will appear here, ready to download as a PDF or PNG.'}
+              ? 'कार्ड सापडल्यावर ते इथे दिसेल. तुम्ही ते शेअर करू शकता किंवा PDF मध्ये डाउनलोड करू शकता.'
+              : 'Your card will appear here, ready to share or download as a PDF.'}
           </p>
         )}
       </div>

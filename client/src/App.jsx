@@ -15,11 +15,16 @@ import AdminLoginPage from './pages/AdminLoginPage.jsx';
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage.jsx'));
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash, key } = useLocation();
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+
+  // Menu links such as /#organisation; `key` lets the same link work twice
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, key]);
 
   return null;
 }

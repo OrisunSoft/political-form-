@@ -368,9 +368,10 @@ export default function AdminDashboardPage() {
                 <tr>
                   <th>{t('सदस्य', 'Member')}</th>
                   <th>{t('मोबाईल', 'Mobile')}</th>
+                  <th>{t('आधार क्रमांक', 'Aadhaar number')}</th>
                   <th>{t('ठिकाण', 'Location')}</th>
-                  <th>{t('रक्तगट', 'Blood group')}</th>
-                  <th>{t('नोंदणी', 'Registered')}</th>
+                  <th className="cell-extra">{t('रक्तगट', 'Blood group')}</th>
+                  <th className="cell-extra">{t('नोंदणी', 'Registered')}</th>
                   <th>{t('पद', 'Post')}</th>
                   <th>{t('कृती', 'Actions')}</th>
                 </tr>
@@ -378,7 +379,7 @@ export default function AdminDashboardPage() {
               <tbody>
                 {users.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="table-empty">
+                    <td colSpan={8} className="table-empty">
                       {loading
                         ? t('सदस्य लोड होत आहेत...', 'Loading members...')
                         : isFiltered
@@ -399,9 +400,14 @@ export default function AdminDashboardPage() {
                       </div>
                     </td>
                     <td className="cell-meta">{u.mobile}</td>
+                    {/* The full number is for admins only; the card and public pages get just the last 4 digits */}
+                    <td className="cell-meta cell-aadhaar">
+                      <span className="cell-label">{t('आधार', 'Aadhaar')} </span>
+                      {u.aadhaar_no ? u.aadhaar_no.replace(/(\d{4})(?=\d)/g, '$1 ') : '-'}
+                    </td>
                     <td className="cell-meta">{u.taluka}, {u.district}</td>
-                    <td className="cell-meta">{u.blood_group ? bloodGroupName(u.blood_group, lang) : '-'}</td>
-                    <td className="cell-meta">{formatDate(u.created_at)}</td>
+                    <td className="cell-meta cell-extra">{u.blood_group ? bloodGroupName(u.blood_group, lang) : '-'}</td>
+                    <td className="cell-meta cell-extra">{formatDate(u.created_at)}</td>
                     <td className="cell-post">
                       <PostButton member={u} lang={lang} onClick={() => setAssigning(u)} />
                     </td>
@@ -447,8 +453,8 @@ export default function AdminDashboardPage() {
         )}
 
         {draft && (
-          <Modal closing={editModal.closing} title={t('सदस्याची माहिती बदला', 'Edit member')} closeLabel={t('बंद करा', 'Close')} onClose={() => setEditing(null)}>
-            <form onSubmit={handleEditSave}>
+          <Modal closing={editModal.closing} title={t('सदस्याची माहिती बदला', 'Edit member')} closeLabel={t('बंद करा', 'Close')} width={820} onClose={() => setEditing(null)}>
+            <form className="edit-form" onSubmit={handleEditSave}>
               <div className="form-grid">
                 {editInput('name', 'पूर्ण नाव', 'Full name', { full: true, input: { maxLength: 100 } })}
                 {editInput('dob', 'जन्मतारीख', 'Date of birth', { input: { type: 'date' } })}
@@ -460,7 +466,9 @@ export default function AdminDashboardPage() {
                     ))}
                   </Select>
                 </div>
-                <div className="form-group full">
+                {editInput('mobile', 'मोबाईल क्रमांक', 'Mobile number', { input: { pattern: '[6-9][0-9]{9}', maxLength: 10, inputMode: 'numeric' } })}
+                {editInput('aadhaar_no', 'आधार क्रमांक', 'Aadhaar number', { input: { pattern: '[0-9]{12}', maxLength: 12, inputMode: 'numeric', required: false } })}
+                <div className="form-group blood">
                   <label htmlFor="edit-blood">{t('रक्तगट', 'Blood group')}</label>
                   <Select id="edit-blood" value={draft.blood_group || ''} onChange={(e) => setEditing({ ...editing, blood_group: e.target.value })}>
                     <option value="">{t('नोंदवलेला नाही', 'Not recorded')}</option>
@@ -469,8 +477,6 @@ export default function AdminDashboardPage() {
                     ))}
                   </Select>
                 </div>
-                {editInput('mobile', 'मोबाईल क्रमांक', 'Mobile number', { input: { pattern: '[6-9][0-9]{9}', maxLength: 10, inputMode: 'numeric' } })}
-                {editInput('aadhaar_no', 'आधार क्रमांक', 'Aadhaar number', { input: { pattern: '[0-9]{12}', maxLength: 12, inputMode: 'numeric', required: false } })}
                 {editInput('address', 'पत्ता', 'Address', { full: true, input: { maxLength: 300 } })}
                 {editInput('area', 'प्रभाग किंवा गाव', 'Ward or village')}
                 {editInput('taluka', 'तालुका', 'Taluka')}
@@ -499,7 +505,7 @@ export default function AdminDashboardPage() {
         )}
 
         {cardModal.shown && (
-          <Modal closing={cardModal.closing} title={t('डिजिटल ओळखपत्र', 'Digital ID card')} closeLabel={t('बंद करा', 'Close')} width={640} onClose={() => setCardMember(null)}>
+          <Modal closing={cardModal.closing} title={t('डिजिटल ओळखपत्र', 'Digital ID card')} closeLabel={t('बंद करा', 'Close')} width={980} onClose={() => setCardMember(null)}>
             <MembershipCard member={cardModal.shown} fit />
           </Modal>
         )}

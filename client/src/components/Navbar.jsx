@@ -19,7 +19,7 @@ export default function Navbar({ onOpenShareQr }) {
     const onKey = (e) => e.key === 'Escape' && close();
     const onPointerDown = (e) => !headerRef.current?.contains(e.target) && close();
     const onScroll = () => Math.abs(window.scrollY - startY) > 40 && close();
-    const onResize = () => window.innerWidth > 1080 && close();
+    const onResize = () => window.innerWidth > 1140 && close();
 
     window.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPointerDown);
@@ -55,6 +55,7 @@ export default function Navbar({ onOpenShareQr }) {
         <div id="site-menu" className={`site-menu ${menuOpen ? 'open' : ''}`}>
           <nav className="site-nav" aria-label={isMr ? 'मुख्य मेनू' : 'Main menu'}>
             <NavLink to="/" end>{isMr ? 'मुख्यपृष्ठ' : 'Home'}</NavLink>
+            <Link to="/#organisation">{isMr ? 'संघटना' : 'Organisation'}</Link>
             <NavLink to="/find-card">{isMr ? 'कार्ड शोधा' : 'Find card'}</NavLink>
             <button
               type="button"
