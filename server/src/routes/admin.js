@@ -1,15 +1,16 @@
 import express from 'express';
-import jwt from 'jsonwebtoken';
 import * as XLSX from 'xlsx';
 import { getPool } from '../db.js';
-import { requireAdmin } from '../middleware/auth.js';
+import { adminLogin, requireAdmin } from '../middleware/auth.js';
+import { BLOOD_GROUPS } from '../../../shared/bloodGroups.js';
+import { REGIONS, describePost, findLevel, findPost } from '../../../shared/posts.js';
 
 const router = express.Router();
 
-// POST /api/admin/login - Disabled
-router.post('/login', (_req, res) => {
-  return res.status(403).json({ error: 'Admin login is currently disabled.' });
-});
+const ALLOWED_GENDERS = new Set(['Female', 'Male', 'Other', 'Prefer not to say']);
+
+// POST /api/admin/login
+router.post('/login', adminLogin);
 
 function buildFilterWhere(query) {
   const conditions = [];
@@ -30,6 +31,12 @@ function buildFilterWhere(query) {
       conditions.push('(name LIKE ? OR district LIKE ? OR taluka LIKE ? OR area LIKE ? OR mobile LIKE ? OR aadhaar_no LIKE ?)');
       params.push(prefix, prefix, prefix, like, like, like);
     }
+  }
+  if (query.level === 'UNASSIGNED') {
+    conditions.push('role IS NULL');
+  } else if (query.level && query.level !== 'ALL') {
+    conditions.push('role IN (?)');
+    params.push(findLevel(query.level)?.posts.map((post) => post.code) || ['']);
   }
   if (query.role && query.role !== 'ALL') {
     conditions.push('role = ?');
@@ -58,6 +65,7 @@ router.get('/analytics', requireAdmin, async (req, res) => {
         COUNT(*) AS totalRegistrations,
         SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) AS todayRegistrations,
         SUM(CASE WHEN created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) AS last7DaysRegistrations,
+        SUM(CASE WHEN role IS NULL THEN 1 ELSE 0 END) AS pendingRoles,
         COUNT(DISTINCT district) AS totalDistricts,
         COUNT(DISTINCT taluka) AS totalTalukas
       FROM registrations
@@ -86,7 +94,7 @@ router.get('/analytics', requireAdmin, async (req, res) => {
     `);
 
     const [byTaluka] = await pool.query(`
-      SELECT CONCAT(taluka, ' (', district, ')') AS name, COUNT(*) AS value
+      SELECT taluka, district, COUNT(*) AS value
       FROM registrations
       GROUP BY taluka, district
       ORDER BY value DESC
@@ -101,6 +109,23 @@ router.get('/analytics', requireAdmin, async (req, res) => {
       ORDER BY date ASC
     `);
 
+    const [monthlyTrend] = await pool.query(`
+      SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, COUNT(*) AS count
+      FROM registrations
+      WHERE created_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 11 MONTH)
+      GROUP BY DATE_FORMAT(created_at, '%Y-%m')
+      ORDER BY month ASC
+    `);
+
+    const [byBloodGroup] = await pool.query(`
+      SELECT blood_group AS name, COUNT(*) AS value
+      FROM registrations
+      GROUP BY blood_group
+    `);
+
+    // The charts count back from the database's own date, whatever the viewer's clock says
+    const [[{ today }]] = await pool.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS today");
+
     const [ageGroups] = await pool.query(`
       SELECT
         CASE
@@ -109,11 +134,11 @@ router.get('/analytics', requireAdmin, async (req, res) => {
           WHEN TIMESTAMPDIFF(YEAR, dob, CURDATE()) BETWEEN 36 AND 45 THEN '36-45'
           WHEN TIMESTAMPDIFF(YEAR, dob, CURDATE()) BETWEEN 46 AND 60 THEN '46-60'
           ELSE '60+'
-        END AS name,
+        END AS age_group,
         COUNT(*) AS value
       FROM registrations
-      GROUP BY name
-      ORDER BY FIELD(name, '18-25', '26-35', '36-45', '46-60', '60+')
+      GROUP BY age_group
+      ORDER BY FIELD(age_group, '18-25', '26-35', '36-45', '46-60', '60+')
     `);
 
     const [districtList] = await pool.query(`
@@ -125,6 +150,7 @@ router.get('/analytics', requireAdmin, async (req, res) => {
         totalRegistrations: Number(totals.totalRegistrations || 0),
         todayRegistrations: Number(totals.todayRegistrations || 0),
         last7DaysRegistrations: Number(totals.last7DaysRegistrations || 0),
+        pendingRoles: Number(totals.pendingRoles || 0),
         totalDistricts: Number(totals.totalDistricts || 0),
         totalTalukas: Number(totals.totalTalukas || 0),
       },
@@ -132,8 +158,11 @@ router.get('/analytics', requireAdmin, async (req, res) => {
       byGender,
       byDistrict,
       byTaluka,
+      byBloodGroup,
+      today,
       dailyTrend,
-      ageGroups,
+      monthlyTrend,
+      ageGroups: ageGroups.map((g) => ({ name: g.age_group, value: g.value })),
       districts: districtList.map((d) => d.district),
     });
   } catch (err) {
@@ -158,7 +187,7 @@ router.get('/registrations', requireAdmin, async (req, res) => {
     );
 
     const [rows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, blood_group, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, role_district, role_area, photo, created_at
        FROM registrations
        ${whereSql}
        ORDER BY created_at DESC, id DESC
@@ -195,6 +224,7 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
         DATE_FORMAT(dob, '%Y-%m-%d') AS dob,
         TIMESTAMPDIFF(YEAR, dob, CURDATE()) AS age,
         gender,
+        blood_group,
         mobile,
         aadhaar_no,
         address,
@@ -204,6 +234,8 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
         state,
         pin,
         role,
+        role_district,
+        role_area,
         DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS registered_at
        FROM registrations
        ${whereSql}
@@ -211,25 +243,32 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
       params
     );
 
-    const excelRows = rows.map((r, index) => ({
-      'Sr. No.': index + 1,
-      'Membership ID': r.membership_id,
-      'Full Name': r.name,
-      'Date of Birth': r.dob,
-      'Age': r.age,
-      'Gender': r.gender,
-      'Mobile Number': r.mobile,
-      'Aadhaar No.': r.aadhaar_no || '',
-      'Address': r.address,
-      'Ward / Village': r.area,
-      'Taluka': r.taluka,
-      'District': r.district,
-      'State': r.state,
-      'PIN Code': r.pin,
-      'Role': r.role,
-      'Registered At': r.registered_at,
-      'Digital Card URL': `${baseUrl}/card/${r.membership_id}`,
-    }));
+    const excelRows = rows.map((r, index) => {
+      const post = describePost(r, 'en');
+      return {
+        'Sr. No.': index + 1,
+        'Membership ID': r.membership_id,
+        'Full Name': r.name,
+        'Date of Birth': r.dob,
+        'Age': r.age,
+        'Gender': r.gender,
+        'Blood Group': r.blood_group || '',
+        'Mobile Number': r.mobile,
+        'Aadhaar No.': r.aadhaar_no || '',
+        'Address': r.address,
+        'Ward / Village': r.area,
+        'Taluka': r.taluka,
+        'District': r.district,
+        'State': r.state,
+        'PIN Code': r.pin,
+        'Level': post?.level || '',
+        'Post': post?.title || 'Not assigned',
+        'Post (Marathi)': describePost(r, 'mr')?.title || '',
+        'Work Area': post?.area || '',
+        'Registered At': r.registered_at,
+        'Digital Card URL': `${baseUrl}/card/${r.membership_id}`,
+      };
+    });
 
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.json_to_sheet(excelRows);
@@ -242,6 +281,7 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
       { wch: 14 },
       { wch: 6 },
       { wch: 16 },
+      { wch: 12 },
       { wch: 14 },
       { wch: 16 },
       { wch: 32 },
@@ -250,7 +290,10 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
       { wch: 16 },
       { wch: 14 },
       { wch: 10 },
-      { wch: 14 },
+      { wch: 34 },
+      { wch: 34 },
+      { wch: 34 },
+      { wch: 28 },
       { wch: 20 },
       { wch: 38 },
     ];
@@ -275,7 +318,61 @@ router.get('/export-excel', requireAdmin, async (req, res) => {
   }
 });
 
-// PATCH /api/admin/registrations/:id - Update user details and/or role
+// PATCH /api/admin/registrations/:id/role - Assign, change or clear a member's post and its work area
+router.patch('/registrations/:id/role', requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid registration ID.' });
+    }
+    const role = req.body?.role || null;
+    const post = role && findPost(role);
+    if (role && !post) {
+      return res.status(400).json({ error: 'Please select a valid post.' });
+    }
+
+    // Keep only the area details that this level uses
+    const kind = post?.level.area;
+    const clean = (value) => String(value || '').trim();
+    const roleDistrict = kind === 'district' || kind === 'place' ? clean(req.body.role_district) : null;
+    const roleArea = kind === 'region' || kind === 'place' ? clean(req.body.role_area) : null;
+    if (roleDistrict === '' || roleArea === '' || (kind === 'region' && !Object.hasOwn(REGIONS, roleArea))) {
+      return res.status(400).json({ error: 'Please select the work area for this post.' });
+    }
+    if ((roleDistrict || '').length > 120 || (roleArea || '').length > 120) {
+      return res.status(400).json({ error: 'The work area is too long (max 120 characters).' });
+    }
+
+    const pool = getPool();
+    if (post && !post.shared && req.body.confirm !== true) {
+      const [holders] = await pool.query(
+        `SELECT name, membership_id FROM registrations
+         WHERE role = ? AND role_district <=> ? AND role_area <=> ? AND id != ? LIMIT 1`,
+        [role, roleDistrict, roleArea, id]
+      );
+      if (holders.length > 0) {
+        return res.status(409).json({
+          error: `This post is already held by ${holders[0].name} (${holders[0].membership_id}).`,
+          holder: holders[0],
+        });
+      }
+    }
+
+    const [result] = await pool.query(
+      'UPDATE registrations SET role = ?, role_district = ?, role_area = ? WHERE id = ?',
+      [role, roleDistrict, roleArea, id]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Registration not found.' });
+    }
+    return res.json({ id, role, role_district: roleDistrict, role_area: roleArea });
+  } catch (err) {
+    console.error('Update role error:', err);
+    return res.status(500).json({ error: 'Failed to update role.' });
+  }
+});
+
+// PATCH /api/admin/registrations/:id - Update member details (posts are assigned through /role above)
 router.patch('/registrations/:id', requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -292,12 +389,10 @@ router.patch('/registrations/:id', requireAdmin, async (req, res) => {
     const current = existingRows[0];
     const body = req.body || {};
 
-    const ALLOWED_GENDERS = new Set(['Female', 'Male', 'Other', 'Prefer not to say']);
-    const ALLOWED_ROLES = new Set(['Member', 'Volunteer', 'Booth worker', 'Supporter']);
-
     const name = body.name !== undefined ? String(body.name).trim() : current.name;
     const dob = body.dob !== undefined ? String(body.dob).slice(0, 10) : String(current.dob).slice(0, 10);
     const gender = body.gender !== undefined ? body.gender : current.gender;
+    const blood_group = body.blood_group !== undefined ? body.blood_group || null : current.blood_group;
     const mobile = body.mobile !== undefined ? String(body.mobile).trim() : current.mobile;
     const aadhaar_no =
       body.aadhaar_no !== undefined
@@ -309,7 +404,6 @@ router.patch('/registrations/:id', requireAdmin, async (req, res) => {
     const district = body.district !== undefined ? String(body.district).trim() : current.district;
     const state = body.state !== undefined ? String(body.state).trim() : current.state;
     const pin = body.pin !== undefined ? String(body.pin).trim() : current.pin;
-    const role = body.role !== undefined ? body.role : current.role;
 
     if (!name || name.length > 100) {
       return res.status(400).json({ error: 'Please enter a valid full name (max 100 characters).' });
@@ -317,8 +411,9 @@ router.patch('/registrations/:id', requireAdmin, async (req, res) => {
     if (!ALLOWED_GENDERS.has(gender)) {
       return res.status(400).json({ error: 'Please select a valid gender.' });
     }
-    if (!ALLOWED_ROLES.has(role)) {
-      return res.status(400).json({ error: 'Please select a valid role.' });
+    // Members registered before this field existed may still have it empty
+    if (blood_group !== null && !BLOOD_GROUPS.includes(blood_group)) {
+      return res.status(400).json({ error: 'Please select a valid blood group.' });
     }
     if (!/^[6-9][0-9]{9}$/.test(mobile)) {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
@@ -346,13 +441,13 @@ router.patch('/registrations/:id', requireAdmin, async (req, res) => {
 
     await pool.query(
       `UPDATE registrations
-       SET name = ?, dob = ?, gender = ?, mobile = ?, aadhaar_no = ?, address = ?, area = ?, taluka = ?, district = ?, state = ?, pin = ?, role = ?
+       SET name = ?, dob = ?, gender = ?, blood_group = ?, mobile = ?, aadhaar_no = ?, address = ?, area = ?, taluka = ?, district = ?, state = ?, pin = ?
        WHERE id = ?`,
-      [name, dob, gender, mobile, aadhaar_no || null, address, area, taluka, district, state || 'Maharashtra', pin, role, id]
+      [name, dob, gender, blood_group, mobile, aadhaar_no || null, address, area, taluka, district, state || 'Maharashtra', pin, id]
     );
 
     const [updatedRows] = await pool.query(
-      `SELECT id, membership_id, name, dob, gender, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, photo, created_at
+      `SELECT id, membership_id, name, dob, gender, blood_group, mobile, aadhaar_no, address, area, taluka, district, state, pin, role, role_district, role_area, photo, created_at
        FROM registrations WHERE id = ? LIMIT 1`,
       [id]
     );

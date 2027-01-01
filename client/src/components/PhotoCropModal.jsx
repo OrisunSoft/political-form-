@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { RotateCw, ZoomIn, ZoomOut, Check, X } from 'lucide-react';
+import { RotateCw, ZoomIn, ZoomOut, Check } from 'lucide-react';
+import Modal from './Modal.jsx';
+import { usePresence } from '../usePresence.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
 const OUTPUT_W = 360;
@@ -7,6 +9,7 @@ const OUTPUT_H = 400; // Passport 9:10 portrait ratio matching Digital ID Card
 
 export default function PhotoCropModal({ imageSrc, onConfirm, onCancel }) {
   const { isMr } = useLanguage();
+  const { shown, closing } = usePresence(imageSrc);
   const canvasRef = useRef(null);
   const imgRef = useRef(null);
 
@@ -77,112 +80,92 @@ export default function PhotoCropModal({ imageSrc, onConfirm, onCancel }) {
     onConfirm(dataUrl);
   };
 
-  if (!imageSrc) return null;
+  if (!shown) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
-      <div className="modal-panel" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+    <Modal
+      title={isMr ? 'फोटो क्रॉप करा' : 'Crop photo'}
+      closeLabel={isMr ? 'बंद करा' : 'Close'}
+      closing={closing}
+      width={440}
+      onClose={onCancel}
+    >
+      <p style={{ margin: '0 0 10px', color: 'var(--muted)' }}>
+        {isMr
+          ? 'फोटो ड्रॅग करा, झूम करा किंवा फिरवा आणि जतन करा.'
+          : 'Drag to position your face inside the frame, zoom or rotate, then apply.'}
+      </p>
+
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          background: '#0f172a',
+          borderRadius: 8,
+          padding: 10,
+          marginBottom: 10,
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={OUTPUT_W}
+          height={OUTPUT_H}
+          onMouseDown={(e) => startDrag(e.clientX, e.clientY)}
+          onMouseMove={(e) => moveDrag(e.clientX, e.clientY)}
+          onMouseUp={endDrag}
+          onMouseLeave={endDrag}
+          onTouchStart={(e) => {
+            if (e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+          }}
+          onTouchMove={(e) => {
+            if (e.touches[0]) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+          }}
+          onTouchEnd={endDrag}
+          style={{
+            width: 216,
+            height: 240,
+            borderRadius: 6,
+            border: '2px solid #f97316',
+            cursor: dragging ? 'grabbing' : 'grab',
+            touchAction: 'none',
+            background: '#fff',
+          }}
+        />
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <ZoomOut size={16} color="var(--muted)" />
+        <input
+          type="range"
+          min="1"
+          max="3"
+          step="0.05"
+          value={zoom}
+          onChange={(e) => setZoom(Number(e.target.value))}
+          style={{ flex: 1, accentColor: 'var(--brand)' }}
+          aria-label="Zoom"
+        />
+        <ZoomIn size={16} color="var(--muted)" />
         <button
           type="button"
-          onClick={onCancel}
-          aria-label="Close"
-          style={{
-            position: 'absolute',
-            top: 10,
-            right: 10,
-            background: '#f1f5f9',
-            border: 'none',
-            borderRadius: '50%',
-            width: 30,
-            height: 30,
-            display: 'grid',
-            placeItems: 'center',
-            cursor: 'pointer',
-          }}
+          className="btn btn-outline"
+          style={{ padding: '5px 9px' }}
+          onClick={() => setRotation((r) => (r + 90) % 360)}
+          title="Rotate 90°"
         >
-          <X size={16} />
+          <RotateCw size={14} />
         </button>
-
-        <h3 style={{ margin: '0 0 4px', color: 'var(--brand-dark)', fontSize: '1.05rem' }}>
-          {isMr ? 'फोटो क्रॉप करा (पासपोर्ट आकार)' : 'Crop Passport Photo'}
-        </h3>
-        <p style={{ margin: '0 0 10px', color: 'var(--muted)', fontSize: '0.8rem' }}>
-          {isMr
-            ? 'फोटो ड्रॅग करा, झूम करा किंवा फिरवा आणि जतन करा.'
-            : 'Drag to position your face inside the frame, zoom or rotate, then apply.'}
-        </p>
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            background: '#0f172a',
-            borderRadius: 8,
-            padding: 10,
-            marginBottom: 10,
-          }}
-        >
-          <canvas
-            ref={canvasRef}
-            width={OUTPUT_W}
-            height={OUTPUT_H}
-            onMouseDown={(e) => startDrag(e.clientX, e.clientY)}
-            onMouseMove={(e) => moveDrag(e.clientX, e.clientY)}
-            onMouseUp={endDrag}
-            onMouseLeave={endDrag}
-            onTouchStart={(e) => {
-              if (e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
-            }}
-            onTouchMove={(e) => {
-              if (e.touches[0]) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
-            }}
-            onTouchEnd={endDrag}
-            style={{
-              width: 216,
-              height: 240,
-              borderRadius: 6,
-              border: '2px solid #f97316',
-              cursor: dragging ? 'grabbing' : 'grab',
-              touchAction: 'none',
-              background: '#fff',
-            }}
-          />
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <ZoomOut size={16} color="var(--muted)" />
-          <input
-            type="range"
-            min="1"
-            max="3"
-            step="0.05"
-            value={zoom}
-            onChange={(e) => setZoom(Number(e.target.value))}
-            style={{ flex: 1, accentColor: 'var(--brand)' }}
-            aria-label="Zoom"
-          />
-          <ZoomIn size={16} color="var(--muted)" />
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '5px 9px' }}
-            onClick={() => setRotation((r) => (r + 90) % 360)}
-            title="Rotate 90°"
-          >
-            <RotateCw size={14} />
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" className="btn btn-outline" onClick={onCancel}>
-            {isMr ? 'रद्द करा' : 'Cancel'}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={handleSave}>
-            <Check size={15} />
-            <span>{isMr ? 'क्रॉप जतन करा' : 'Apply Crop'}</span>
-          </button>
-        </div>
       </div>
-    </div>
+
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <button type="button" className="btn btn-outline" onClick={onCancel}>
+          {isMr ? 'रद्द करा' : 'Cancel'}
+        </button>
+        <button type="button" className="btn btn-primary" onClick={handleSave}>
+          <Check size={15} />
+          <span>{isMr ? 'क्रॉप जतन करा' : 'Apply Crop'}</span>
+        </button>
+      </div>
+    </Modal>
   );
 }

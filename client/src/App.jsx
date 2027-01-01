@@ -1,58 +1,62 @@
-import { useEffect, useState } from 'react';
-import { Routes, Route, Link } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext.jsx';
-import { setAdminToken } from './api.js';
+import AdminHeader from './components/AdminHeader.jsx';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import ShareQrModal from './components/ShareQrModal.jsx';
+import HomePage from './pages/HomePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import CardPage from './pages/CardPage.jsx';
 import FindCardPage from './pages/FindCardPage.jsx';
+import AdminLoginPage from './pages/AdminLoginPage.jsx';
 
-function AdminLockedPage() {
+// Loaded on demand so visitors never download the admin charts
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage.jsx'));
+
+function ScrollToTop() {
+  const { pathname, hash, key } = useLocation();
+
   useEffect(() => {
-    setAdminToken('');
-  }, []);
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
-  return (
-    <div className="container">
-      <div className="form-shell">
-        <div className="card-box" style={{ textAlign: 'center', padding: '28px 20px' }}>
-          <h2 style={{ margin: '0 0 8px', color: 'var(--brand-dark)', fontSize: '1.15rem' }}>
-            Admin Access Disabled
-          </h2>
-          <p style={{ margin: '0 0 16px', color: 'var(--muted)', fontSize: '0.88rem' }}>
-            Admin login and dashboard access are currently turned off. Any previous session has been logged out.
-          </p>
-          <Link to="/" className="btn btn-primary">
-            Go to Registration Form
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
+  // Menu links such as /#organisation; `key` lets the same link work twice
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, key]);
+
+  return null;
 }
 
 export default function App() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
-
-  // Automatically log out any previously stored admin session
-  useEffect(() => {
-    setAdminToken('');
-  }, []);
+  const { pathname } = useLocation();
+  const isAdmin = pathname.startsWith('/admin');
 
   return (
     <LanguageProvider>
-      <Navbar onOpenShareQr={() => setShareModalOpen(true)} />
-      <Routes>
-        <Route path="/" element={<RegisterPage onOpenShareQr={() => setShareModalOpen(true)} />} />
-        <Route path="/card/:membershipId" element={<CardPage />} />
-        <Route path="/find-card" element={<FindCardPage />} />
-        <Route path="/admin/login" element={<AdminLockedPage />} />
-        <Route path="/admin" element={<AdminLockedPage />} />
-      </Routes>
+      <ScrollToTop />
+      {isAdmin ? <AdminHeader /> : <Navbar onOpenShareQr={() => setShareModalOpen(true)} />}
+      <div key={pathname} className="enter">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/card/:membershipId" element={<CardPage />} />
+          <Route path="/find-card" element={<FindCardPage />} />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route
+            path="/admin"
+            element={
+              <Suspense fallback={null}>
+                <AdminDashboardPage />
+              </Suspense>
+            }
+          />
+        </Routes>
+      </div>
       <ShareQrModal isOpen={shareModalOpen} onClose={() => setShareModalOpen(false)} />
-      <Footer />
+      {!isAdmin && <Footer />}
     </LanguageProvider>
   );
 }

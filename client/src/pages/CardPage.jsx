@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiRequest } from '../api.js';
 import MembershipCard from '../components/MembershipCard.jsx';
+import Masthead from '../components/Masthead.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import { ShieldCheck, ArrowLeft } from 'lucide-react';
 
 export default function CardPage() {
   const { membershipId } = useParams();
@@ -34,60 +34,35 @@ export default function CardPage() {
   }, [membershipId, isMr]);
 
   return (
-    <div className="container">
-      <div className="form-shell">
-        {loading && (
-          <div className="card-box" style={{ textAlign: 'center' }}>
-            {isMr ? 'ओळखपत्र लोड होत आहे...' : 'Loading verified membership card...'}
-          </div>
-        )}
-
+    <main>
+      <Masthead
+        title={
+          member
+            ? isMr ? 'प्रमाणित सदस्य' : 'Verified member'
+            : isMr ? 'डिजिटल ओळखपत्र' : 'Digital ID card'
+        }
+        text={
+          member
+            ? isMr
+              ? 'हे ओळखपत्र स्वराज्य सारथी फाउंडेशनच्या नोंदणीत आहे.'
+              : 'This card is on record with Swarajya Sarthi Foundation.'
+            : ''
+        }
+      />
+      <div className="page-width card-stage">
+        {loading && <p className="role-note">{isMr ? 'ओळखपत्र लोड होत आहे...' : 'Loading the card...'}</p>}
         {!loading && error && (
-          <div className="card-box" style={{ textAlign: 'center' }}>
-            <div className="alert alert-error">{error}</div>
-            <Link to="/" className="btn btn-navy" style={{ marginTop: 14 }}>
-              <ArrowLeft size={15} />
-              <span>{isMr ? 'नोंदणी अर्जावर जा' : 'Go to Registration Form'}</span>
-            </Link>
-          </div>
+          <>
+            <div className="alert alert-error" role="alert">{error}</div>
+            <Link to="/find-card" className="btn btn-primary">{isMr ? 'कार्ड शोधा' : 'Find card'}</Link>
+          </>
         )}
-
         {!loading && member && (
-          <div className="card-box" style={{ textAlign: 'center' }}>
-            <div
-              className="no-print"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                background: '#f0fdf4',
-                color: 'var(--success)',
-                padding: '4px 12px',
-                borderRadius: 999,
-                fontWeight: 700,
-                fontSize: '0.82rem',
-                marginBottom: 12,
-              }}
-            >
-              <ShieldCheck size={15} />
-              <span>
-                {isMr
-                  ? 'प्रमाणित स्वराज्य सारथी फाउंडेशन सदस्य'
-                  : 'Verified Swarajya Sarthi Foundation Member'}
-              </span>
-            </div>
-
+          <div className="enter">
             <MembershipCard member={member} />
-
-            <div className="no-print" style={{ marginTop: 14 }}>
-              <Link to="/" className="btn btn-outline">
-                <ArrowLeft size={15} />
-                <span>{isMr ? 'नोंदणी अर्जावर परत जा' : 'Back to Registration Form'}</span>
-              </Link>
-            </div>
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

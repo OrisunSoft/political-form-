@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { apiRequest, setAdminToken } from '../api.js';
-import { Lock } from 'lucide-react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { apiRequest, getAdminToken, setAdminToken } from '../api.js';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('admin');
+  const { isMr } = useLanguage();
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  if (getAdminToken() && !loading) return <Navigate to="/admin" replace />;
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -17,79 +20,56 @@ export default function AdminLoginPage() {
       setLoading(true);
       const data = await apiRequest('/api/admin/login', {
         method: 'POST',
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username: username.trim(), password }),
       });
       setAdminToken(data.token);
-      navigate('/admin');
+      navigate('/admin', { replace: true });
     } catch (err) {
-      setError(err.message || 'Invalid credentials');
+      setError(
+        err.status === 401 && isMr ? 'युझरनेम किंवा पासवर्ड चुकीचा आहे.' : err.message || 'Sign in failed.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="container">
-      <div style={{ maxWidth: 420, margin: '36px auto' }}>
-        <form className="card-box" onSubmit={handleLogin}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 10,
-                background: 'var(--navy)',
-                color: '#fff',
-                display: 'grid',
-                placeItems: 'center',
-              }}
-            >
-              <Lock size={20} />
-            </div>
-            <div>
-              <h2 style={{ margin: 0, color: 'var(--navy)', fontSize: '1.3rem' }}>Admin Sign In</h2>
-              <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
-                Swarajya Sarthi Foundation Dashboard
-              </div>
-            </div>
-          </div>
+    <main className="admin-login">
+      <form className="card-box" onSubmit={handleLogin}>
+        <h1>{isMr ? 'ॲडमिन लॉगिन' : 'Admin sign in'}</h1>
+        <p>{isMr ? 'सदस्य आणि त्यांच्या भूमिका व्यवस्थापित करण्यासाठी.' : 'Manage members and their roles.'}</p>
 
-          <div className="form-group" style={{ marginTop: 14 }}>
-            <label htmlFor="username">Username</label>
-            <input
-              id="username"
-              className="form-control"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-            />
-          </div>
+        <div className="form-group">
+          <label htmlFor="username">{isMr ? 'युझरनेम' : 'Username'}</label>
+          <input
+            id="username"
+            className="form-control"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+          />
+        </div>
 
-          <div className="form-group" style={{ marginTop: 12 }}>
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              className="form-control"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter admin password"
-              required
-            />
-          </div>
+        <div className="form-group">
+          <label htmlFor="password">{isMr ? 'पासवर्ड' : 'Password'}</label>
+          <input
+            id="password"
+            type="password"
+            className="form-control"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
 
-          {error && <div className="alert alert-error">{error}</div>}
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
 
-          <button
-            type="submit"
-            className="btn btn-navy"
-            style={{ width: '100%', marginTop: 18, padding: '12px' }}
-            disabled={loading}
-          >
-            {loading ? 'Signing in...' : 'Sign In to Dashboard'}
-          </button>
-        </form>
-      </div>
-    </div>
+        <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
+          {loading ? (isMr ? 'लॉगिन होत आहे...' : 'Signing in...') : isMr ? 'लॉगिन करा' : 'Sign in'}
+        </button>
+      </form>
+    </main>
   );
 }
