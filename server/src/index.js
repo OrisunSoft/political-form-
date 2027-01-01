@@ -1,14 +1,13 @@
+import './env.js';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { initDatabase } from './db.js';
 import registrationsRouter from './routes/registrations.js';
 import adminRouter from './routes/admin.js';
-
-dotenv.config();
+import { loadAdminSettings } from './middleware/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -42,6 +41,7 @@ if (fs.existsSync(clientDist)) {
 }
 
 initDatabase()
+  .then(loadAdminSettings)
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Swarajya Sarthi Foundation API running at http://localhost:${PORT}`);

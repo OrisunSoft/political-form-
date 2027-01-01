@@ -29,9 +29,20 @@ DB_PASSWORD=
 DB_NAME=swaraj_saarthi
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=<choose a private password>
-JWT_SECRET=<long random text>
 ```
 *(The server automatically creates the `swaraj_saarthi` database and `registrations` table on startup.)*
+
+### Live site on Hostinger
+Connecting the database to the website in hPanel sets `DATABASE_URL`, so no `DB_` values are needed there. Admin login works from the database: on first start the server creates the `admin_settings` table with a session secret and the hash of the first admin password. These environment variables are optional:
+
+| Name | Value |
+| --- | --- |
+| `ADMIN_USERNAME` | the admin's username (`admin` if not set) |
+| `ADMIN_PASSWORD` | a private password, used instead of the one in the database |
+| `PUBLIC_APP_URL` | the site's full address, such as `https://example.com` |
+| `CLIENT_ORIGIN` | the same address |
+
+Do not set `PORT`. All names are explained in `server/.env.example`.
 
 ### 2. Start Backend & Frontend
 Terminal 1 (Backend):
@@ -49,4 +60,4 @@ npm run dev
 Open `http://localhost:5173` in your browser.
 - Home: `http://localhost:5173/`
 - Public Form: `http://localhost:5173/register`
-- Admin Login: `http://localhost:5173/admin/login` (uses `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `server/.env`; login stays off until a private `ADMIN_PASSWORD` and `JWT_SECRET` are set)
+- Admin Login: `http://localhost:5173/admin/login` (uses `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `server/.env`, or the password saved in the database if `ADMIN_PASSWORD` is not set)

@@ -27,3 +27,9 @@ CREATE TABLE IF NOT EXISTS registrations (
   INDEX idx_role (role),
   INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Session secret and admin password hash, filled in by the server on first start
+CREATE TABLE IF NOT EXISTS admin_settings (
+  name VARCHAR(40) PRIMARY KEY,
+  value VARCHAR(255) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
