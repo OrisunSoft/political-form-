@@ -1,14 +1,12 @@
+import { missingSettings } from './env.js';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { initDatabase } from './db.js';
 import registrationsRouter from './routes/registrations.js';
 import adminRouter from './routes/admin.js';
-
-dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,6 +37,11 @@ if (fs.existsSync(clientDist)) {
     if (req.path.startsWith('/api/')) return next();
     res.sendFile(path.join(clientDist, 'index.html'));
   });
+}
+
+const missing = missingSettings();
+if (missing.length > 0) {
+  console.warn(`Missing environment settings: ${missing.join(', ')}. See server/.env.example.`);
 }
 
 initDatabase()

@@ -33,6 +33,19 @@ JWT_SECRET=<long random text>
 ```
 *(The server automatically creates the `swaraj_saarthi` database and `registrations` table on startup.)*
 
+### Live site on Hostinger
+Connecting the database to the website in hPanel sets `DATABASE_URL`, so no `DB_` values are needed there. Add these under the website's environment variables, then redeploy:
+
+| Name | Value |
+| --- | --- |
+| `ADMIN_USERNAME` | the admin's username |
+| `ADMIN_PASSWORD` | a private password |
+| `JWT_SECRET` | long random text, different from the one used locally |
+| `PUBLIC_APP_URL` | the site's full address, such as `https://example.com` |
+| `CLIENT_ORIGIN` | the same address |
+
+Do not set `PORT`. If a required value is missing, the server log names it at startup. All names are explained in `server/.env.example`.
+
 ### 2. Start Backend & Frontend
 Terminal 1 (Backend):
 ```bash
