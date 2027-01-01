@@ -152,11 +152,7 @@ export function CardBack({ member, cardRef }) {
         />
       </div>
       <div className="idc-return">
-        <p>
-          {isMr
-            ? 'हे ओळखपत्र सापडल्यास कृपया फाउंडेशनला कळवा.'
-            : 'If found, please contact the foundation.'}
-        </p>
+        <p>{isMr ? 'आपत्कालीन संपर्क' : 'Emergency contact'}</p>
         <p>
           <strong>{CONTACT_NUMBER}</strong>
           <span>{isMr ? 'पुणे, महाराष्ट्र' : 'Pune, Maharashtra'}</span>
