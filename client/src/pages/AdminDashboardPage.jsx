@@ -1,7 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, CreditCard, FileSpreadsheet, Pencil, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { ChevronDown, CreditCard, FileSpreadsheet, KeyRound, Pencil, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { apiRequest, downloadAdminExcel, getAdminToken, setAdminToken } from '../api.js';
+import ChangePasswordDialog from '../components/ChangePasswordDialog.jsx';
 import MembershipCard from '../components/MembershipCard.jsx';
 import Modal from '../components/Modal.jsx';
 import PostDialog from '../components/PostDialog.jsx';
@@ -65,11 +66,13 @@ export default function AdminDashboardPage() {
   const [assigning, setAssigning] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const editModal = usePresence(editing);
   const cardModal = usePresence(cardMember);
   const postModal = usePresence(assigning);
   const deleteModal = usePresence(deleting);
+  const passwordModal = usePresence(changingPassword);
   const toast = usePresence(notice);
   const draft = editModal.shown;
 
@@ -179,6 +182,17 @@ export default function AdminDashboardPage() {
     loadMembers();
   };
 
+  // ChangePasswordDialog shows any error. Other devices are signed out; this one gets a new session.
+  const handlePasswordSave = async (current, next) => {
+    const { token } = await adminRequest('/password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password: current, new_password: next }),
+    });
+    setAdminToken(token);
+    setChangingPassword(false);
+    setNotice(t('पासवर्ड बदलला.', 'Password changed.'));
+  };
+
   const handleDelete = async (member) => {
     try {
       setDeleteBusy(true);
@@ -249,10 +263,16 @@ export default function AdminDashboardPage() {
       <div className="page-width admin-main">
         <div className="admin-head">
           <h1>{t('सदस्य व्यवस्थापन', 'Member management')}</h1>
-          <button type="button" className="btn btn-outline" onClick={handleExport} disabled={exporting}>
-            <FileSpreadsheet size={17} aria-hidden="true" />
-            <span>{exporting ? t('तयार होत आहे...', 'Exporting...') : t('Excel डाउनलोड', 'Download Excel')}</span>
-          </button>
+          <div className="admin-head-actions">
+            <button type="button" className="btn btn-outline" onClick={() => setChangingPassword(true)}>
+              <KeyRound size={17} aria-hidden="true" />
+              <span>{t('पासवर्ड बदला', 'Change password')}</span>
+            </button>
+            <button type="button" className="btn btn-outline" onClick={handleExport} disabled={exporting}>
+              <FileSpreadsheet size={17} aria-hidden="true" />
+              <span>{exporting ? t('तयार होत आहे...', 'Exporting...') : t('Excel डाउनलोड', 'Download Excel')}</span>
+            </button>
+          </div>
         </div>
 
         <dl className="stat-row">
@@ -501,6 +521,14 @@ export default function AdminDashboardPage() {
             closing={postModal.closing}
             onSave={handlePostSave}
             onClose={() => setAssigning(null)}
+          />
+        )}
+
+        {passwordModal.shown && (
+          <ChangePasswordDialog
+            closing={passwordModal.closing}
+            onSave={handlePasswordSave}
+            onClose={() => setChangingPassword(false)}
           />
         )}
 

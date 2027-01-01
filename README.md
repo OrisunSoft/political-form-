@@ -38,9 +38,11 @@ Connecting the database to the website in hPanel sets `DATABASE_URL`, so no `DB_
 | Name | Value |
 | --- | --- |
 | `ADMIN_USERNAME` | the admin's username (`admin` if not set) |
-| `ADMIN_PASSWORD` | a private password, used instead of the one in the database |
+| `ADMIN_PASSWORD` | a private password, used instead of the first one until it is changed in the admin panel |
 | `PUBLIC_APP_URL` | the site's full address, such as `https://example.com` |
 | `CLIENT_ORIGIN` | the same address |
+
+Change the password with **Change password** in the admin panel. If it is forgotten, delete the `password_hash` row from `admin_settings` and restart the server; the first password (or `ADMIN_PASSWORD`) works again.
 
 Do not set `PORT`. All names are explained in `server/.env.example`.
 

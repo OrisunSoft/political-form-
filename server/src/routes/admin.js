@@ -1,7 +1,7 @@
 import express from 'express';
 import * as XLSX from 'xlsx';
 import { getPool } from '../db.js';
-import { adminLogin, requireAdmin } from '../middleware/auth.js';
+import { adminLogin, changeAdminPassword, requireAdmin } from '../middleware/auth.js';
 import { BLOOD_GROUPS } from '../../../shared/bloodGroups.js';
 import { REGIONS, describePost, findLevel, findPost } from '../../../shared/posts.js';
 
@@ -11,6 +11,9 @@ const ALLOWED_GENDERS = new Set(['Female', 'Male', 'Other', 'Prefer not to say']
 
 // POST /api/admin/login
 router.post('/login', adminLogin);
+
+// POST /api/admin/password - change the admin password
+router.post('/password', requireAdmin, changeAdminPassword);
 
 function buildFilterWhere(query) {
   const conditions = [];
