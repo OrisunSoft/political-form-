@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { getPool } from '../db.js';
 
 // Values published in this repository at some point. Never accept them as real credentials.
 const PUBLIC_VALUES = new Set([
@@ -37,9 +38,12 @@ export async function loadAdminSettings(pool) {
   }
 }
 
+// A password changed in the admin panel comes first, then a private ADMIN_PASSWORD,
+// then the first password.
 function passwordMatches(password) {
   const fromEnv = process.env.ADMIN_PASSWORD;
-  if (fromEnv && !PUBLIC_VALUES.has(fromEnv)) return safeEqual(password, fromEnv);
+  const changedInPanel = stored.passwordHash !== FIRST_PASSWORD_HASH;
+  if (!changedInPanel && fromEnv && !PUBLIC_VALUES.has(fromEnv)) return safeEqual(password, fromEnv);
 
   const [, salt, expected] = stored.passwordHash.split(':');
   const actual = crypto.scryptSync(String(password), Buffer.from(salt, 'hex'), 32);
@@ -64,27 +68,74 @@ function activeFailures(ip) {
   return entry || null;
 }
 
+function tooManyFailures(ip) {
+  return (activeFailures(ip)?.count || 0) >= MAX_FAILURES;
+}
+
+function recordFailure(ip) {
+  const previous = activeFailures(ip);
+  failures.set(ip, {
+    count: (previous?.count || 0) + 1,
+    expires: previous?.expires || Date.now() + WINDOW_MS,
+  });
+}
+
+const TOO_MANY = 'Too many failed attempts. Please try again after 15 minutes.';
+const MIN_PASSWORD = 10;
+const MAX_PASSWORD = 128;
+
+function signToken() {
+  return jwt.sign({ username: process.env.ADMIN_USERNAME || 'admin', role: 'admin' }, stored.secret, { expiresIn: '12h' });
+}
+
 export function adminLogin(req, res) {
   const adminUsername = process.env.ADMIN_USERNAME || 'admin';
-  const previous = activeFailures(req.ip);
-  if (previous && previous.count >= MAX_FAILURES) {
-    return res.status(429).json({ error: 'Too many failed attempts. Please try again after 15 minutes.' });
-  }
+  if (tooManyFailures(req.ip)) return res.status(429).json({ error: TOO_MANY });
 
   const { username, password } = req.body || {};
   const userOk = safeEqual(username ?? '', adminUsername);
   const passOk = passwordMatches(password ?? '');
   if (!userOk || !passOk) {
-    failures.set(req.ip, {
-      count: (previous?.count || 0) + 1,
-      expires: previous?.expires || Date.now() + WINDOW_MS,
-    });
+    recordFailure(req.ip);
     return res.status(401).json({ error: 'Invalid admin username or password.' });
   }
 
   failures.delete(req.ip);
-  const token = jwt.sign({ username: adminUsername, role: 'admin' }, stored.secret, { expiresIn: '12h' });
-  return res.json({ token, username: adminUsername });
+  return res.json({ token: signToken(), username: adminUsername });
+}
+
+// Saves a new password and a new session secret, which signs out every other device.
+// Errors use 400, because 401 makes the admin page sign out.
+export async function changeAdminPassword(req, res) {
+  const fail = (status, code, error) => res.status(status).json({ code, error });
+  const { current_password: current, new_password: next } = req.body || {};
+  if (tooManyFailures(req.ip)) return fail(429, 'locked', TOO_MANY);
+  if (typeof current !== 'string' || !passwordMatches(current)) {
+    recordFailure(req.ip);
+    return fail(400, 'current', 'The current password is wrong.');
+  }
+  if (typeof next !== 'string' || next.length < MIN_PASSWORD || next.length > MAX_PASSWORD) {
+    return fail(400, 'length', `Use ${MIN_PASSWORD} to ${MAX_PASSWORD} characters for the new password.`);
+  }
+  if (PUBLIC_VALUES.has(next)) return fail(400, 'public', 'This password is publicly known. Choose another one.');
+  if (next === current) return fail(400, 'same', 'The new password is the same as the current one.');
+
+  const salt = crypto.randomBytes(16);
+  const passwordHash = `scrypt:${salt.toString('hex')}:${crypto.scryptSync(next, salt, 32).toString('hex')}`;
+  const secret = crypto.randomBytes(48).toString('hex');
+  try {
+    await getPool().query(
+      `INSERT INTO admin_settings (name, value) VALUES ('password_hash', ?), ('session_secret', ?)
+       ON DUPLICATE KEY UPDATE value = VALUES(value)`,
+      [passwordHash, secret]
+    );
+  } catch (err) {
+    console.error('Saving the admin password failed:', err.message);
+    return fail(500, 'save', 'The password could not be saved. Please try again.');
+  }
+  stored = { secret, passwordHash };
+  failures.delete(req.ip);
+  return res.json({ token: signToken() });
 }
 
 export function requireAdmin(req, res, next) {

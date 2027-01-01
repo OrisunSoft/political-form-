@@ -2050,12 +2050,35 @@ textarea.form-control {
   background: #f8f5f3;
 }
 
+.admin-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .admin-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 14px;
+}
+
+@media (max-width: 640px) {
+  .admin-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .admin-head-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-head-actions .btn {
+    padding-inline: 8px;
+  }
 }
 
 .admin-page .btn-outline {

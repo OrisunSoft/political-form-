@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
 import { apiRequest, getAdminToken, setAdminToken } from '../api.js';
+import PasswordField from '../components/PasswordField.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function AdminLoginPage() {
@@ -9,7 +9,6 @@ export default function AdminLoginPage() {
   const { isMr } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,37 +54,13 @@ export default function AdminLoginPage() {
 
         <div className="form-group">
           <label htmlFor="password">{isMr ? 'पासवर्ड' : 'Password'}</label>
-          <div className="password-field">
-            <input
-              id="password"
-              type={showPassword ? 'text' : 'password'}
-              className="form-control"
-              autoComplete="current-password"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              aria-controls="password"
-              aria-label={
-                showPassword
-                  ? isMr ? 'पासवर्ड लपवा' : 'Hide password'
-                  : isMr ? 'पासवर्ड दाखवा' : 'Show password'
-              }
-              title={
-                showPassword
-                  ? isMr ? 'पासवर्ड लपवा' : 'Hide password'
-                  : isMr ? 'पासवर्ड दाखवा' : 'Show password'
-              }
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
-            </button>
-          </div>
+          <PasswordField
+            id="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
         </div>
 
         {error && <div className="alert alert-error" role="alert">{error}</div>}
