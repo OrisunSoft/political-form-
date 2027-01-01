@@ -1792,13 +1792,23 @@ textarea.form-control {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  /* The post and the details stay together, level with the photo */
+  justify-content: center;
 }
 
 .idc-title {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
+  /* Room for the strokes above and below Devanagari letters */
+  margin-top: calc(var(--mm) * -0.9);
+  padding: calc(var(--mm) * 0.9) 0 calc(var(--mm) * 0.4);
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+
+.idc-title:empty {
+  margin: 0;
+  padding: 0;
 }
 
 .idc-title > * {
@@ -1807,7 +1817,7 @@ textarea.form-control {
 
 .idc-title span {
   color: var(--card-red);
-  font-size: calc(var(--mm) * 3.4 * max(var(--fit), 0.72));
+  font-size: calc(var(--mm) * max(2.45, 3.7 * var(--fit)));
   font-weight: 600;
   line-height: 1.3;
 }
@@ -1818,7 +1828,7 @@ textarea.form-control {
 }
 
 .idc-title small {
-  font-size: calc(var(--mm) * 2.4 * max(var(--fit), 0.83));
+  font-size: calc(var(--mm) * max(2, 2.5 * var(--fit)));
   line-height: 1.3;
 }
 
@@ -1828,11 +1838,18 @@ textarea.form-control {
 
 .idc-row {
   flex-shrink: 0;
-  margin-top: calc(var(--mm) * 0.6);
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: calc(var(--mm) * 2);
+}
+
+/* A thin line between the post and the details. The space around it closes up for long texts. */
+.idc-title:not(:empty) + .idc-row {
+  --space: calc(var(--mm) * max(0.2, 1.1 - (1 - var(--fit)) * 8));
+  margin-top: var(--space);
+  padding-top: var(--space);
+  border-top: calc(var(--mm) * 0.2) solid #ead8ce;
 }
 
 .idc-fields {
@@ -1856,17 +1873,22 @@ textarea.form-control {
 }
 
 .idc-front .idc-fields {
-  column-gap: calc(var(--mm) * 1.6);
+  gap: calc(var(--mm) * max(0.45, 1.1 - (1 - var(--fit)) * 5)) calc(var(--mm) * 1.6);
   flex: 1;
   min-width: 0;
-  font-size: calc(var(--mm) * 2.3);
+  font-size: calc(var(--mm) * max(2.3, 2.4 * var(--fit)));
   white-space: nowrap;
+}
+
+/* Very long names */
+.idc-title.tight + .idc-row .idc-fields {
+  line-height: 1.2;
 }
 
 /* The name is the first field, and long ones wrap beside the QR code */
 .idc-front .idc-fields > div:first-child dd {
   /* Full size like the other fields, smaller only when space has almost run out */
-  font-size: calc(var(--mm) * 2.3 * min(1, var(--fit) + 0.2));
+  font-size: min(1em, calc(var(--mm) * 2.3 * (var(--fit) + 0.2)));
   line-height: 1.2;
   white-space: normal;
   overflow-wrap: anywhere;

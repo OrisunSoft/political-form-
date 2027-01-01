@@ -35,7 +35,8 @@ function useFitText(deps) {
       let scale = 1;
       box.classList.remove('tight');
       scaled.style.setProperty('--fit', scale);
-      while (box.scrollHeight > box.clientHeight + 1 && scale > 0.6) {
+      const overflows = (el) => el.scrollHeight > el.clientHeight + 1;
+      while ((overflows(box) || overflows(scaled)) && scale > 0.5) {
         scale -= 0.04;
         // Little room left, so the lines sit closer together too
         if (scale < 0.76) box.classList.add('tight');
